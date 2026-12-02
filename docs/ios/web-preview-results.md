@@ -12,10 +12,16 @@ The [reader matrix](reader-matrix.md) contains R01–R60 and the [engine matrix]
 | Pre-tag development simulator UI | 11 | 1 | 12 | 0 | 63 |
 | Tagged web source and host wiring | 39 | 10 | 49 | 0 | 26 |
 | macOS component tests from the tag | 23 | 12 | 35 | 0 | 40 |
-| Tagged web app runtime | 0 | 0 | 0 | 0 | 75 |
+| Tagged web app runtime | 3 | 1 | 4 | 0 | 71 |
 | Separate native app runtime | 0 | 0 | 0 | 0 | 75 |
 
 The desktop harness supplied observed portions of 46 rows across the installed Electron renderer, its sidecar and its bundled CLI. Its prepared model-shaped layers establish display and source-evidence behavior. The XLSX stored HTML preserves table cells the public JSON omits. The PDF conversion preserved bytes but interleaved columns and omitted some source text. The macOS Swift checks use different fixtures, so the two PDF results cannot establish comparative quality. [Desktop baseline](desktop-baseline.md) · [Per-row desktop evidence](../../tools/ios-parity/evidence/results.json)
+
+## Downloaded preview on the Duo simulator
+
+The published simulator ZIP passed manifest verification and installed over the existing app. After relaunch the prior imported paper and bookmark remained available. From Choose Files, the tester imported a real desktop transfer folder for “River survey field notes”. The reader exposed its six annotations, and the native Source pane exposed both pages of its PDF including the rotated page. Rotating the half-open Duo to laptop posture exposed the native Notes pane. The tester added a whole-document note through the UI and invoked Desktop Annotation Edits. The share-sheet payload contained the new note ID, text and desktop revision. The desktop importer applied the change to the original isolated fixture library. A copy with a different revision rejected it. The return leg used the share-sheet payload extracted from the simulator. Completion of the final system Save to Files dialog remains unverified.
+
+This supplies partial tagged runtime evidence for R15 (original PDF), R22 (note creation), R41 (folder import) and E11 (notes interchange). A cold clean install, PDF-to-passage synchronization, overlapping selections and complete mixed-file scenarios remain open.
 
 ## Saved development UI
 
