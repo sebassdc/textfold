@@ -54,6 +54,67 @@ final class NativeReaderTests: XCTestCase {
         XCTAssertTrue(decoded.blocks.contains { $0.k == "fig" })
     }
 
+    func testGeneratedLayersRoundTripThroughNativeFileImport() async throws {
+        let root = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = try NativeLibrary(root: root.appendingPathComponent("source"))
+        let markdown = Data("# Study\n\nThe first sentence is short. The second contains $v$.".utf8)
+        let entry = try await library.importSource(markdown, name: "study.md")
+        let opened = try await library.open(entry.id)
+        let document = opened.document
+        let id = try XCTUnwrap(document.unitOrder.first)
+        let unit = try XCTUnwrap(document.units[id])
+        let source = document.source(unit)
+        let engine = IntelligenceEngine(resultsDirectory: root.appendingPathComponent("results"),
+                                        provider: RoundTripModel())
+        let folds = try await engine.fold(documentID: entry.documentID, units: [source])
+        let fold = try XCTUnwrap(folds.first)
+        let translations = try await engine.translate(documentID: entry.documentID, units: [source],
+                                                      language: "fr", folds: [id: fold])
+        let translation = try XCTUnwrap(translations.first)
+        try await library.save(NativeReadingState(folds: [id: fold], translations: ["fr": [id: translation]]),
+                               for: entry.id)
+        let url = root.appendingPathComponent("study.json")
+        try await library.richExport(entry.id).write(to: url)
+
+        let target = try NativeLibrary(root: root.appendingPathComponent("target"))
+        let imported = try await target.importFile(url)
+        let reimported = try await target.open(XCTUnwrap(imported.first).id)
+        let restored = reimported.document
+        let restoredUnit = try XCTUnwrap(restored.units[id])
+        XCTAssertEqual(restored.meta.id, document.meta.id)
+        XCTAssertEqual(restored.meta.langs, ["en", "fr"])
+        XCTAssertEqual(restored.evidence(restoredUnit), [1])
+        XCTAssertEqual(restoredUnit.lad?.model, "Fixture")
+        XCTAssertEqual(ReadingLevel.allCases.map { restored.text(restored.tokens(restoredUnit, at: $0)) },
+                       [fold.topic, fold.takeaway, fold.key, fold.brief, source.full])
+        let translatedFold = try XCTUnwrap(translation.fold)
+        let translated = translation.sentences.map(\.text)
+        XCTAssertEqual(ReadingLevel.allCases.map { restored.text(restored.tokens(restoredUnit, at: $0, language: "fr")) },
+                       [translatedFold.topic, translatedFold.takeaway, translatedFold.key, translated[1],
+                        translated.joined(separator: " ")])
+        let layer = try XCTUnwrap(restoredUnit.tr?["fr"])
+        XCTAssertEqual(layer.toks?.compactMap(\.x), ["v"])
+        XCTAssertTrue(reimported.state.folds.isEmpty)
+        XCTAssertTrue(reimported.state.translations.isEmpty)
+    }
+
+    private struct RoundTripModel: ModelProvider {
+        let id = "export-round-trip"
+        let name = "Fixture"
+
+        func generate(_ request: ModelRequest) async throws -> Data {
+            switch request.operation {
+            case .fold:
+                return Data(#"{"topic":"The second","takeaway":"The second comes last.","reason":"It contains a variable.","evidence":[2]}"#.utf8)
+            case .translate:
+                return Data(#"{"sentences":[{"number":1,"text":"La première phrase est courte."},{"number":2,"text":"La deuxième contient $v$."}],"fold":{"topic":"La deuxième","takeaway":"La deuxième vient en dernier.","reason":"Elle contient une variable."}}"#.utf8)
+            case .ask:
+                throw IntelligenceError.invalidResponse
+            }
+        }
+    }
+
     func testDesktopTransferImportAndRevisionCheckedEdits() async throws {
         let temp = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: temp) }

@@ -156,6 +156,7 @@ actor NativeLibrary {
             throw NativeError.invalidDocument
         }
         let annotations = try await open.notes.load().notes
+        NativeRichExport.mergeLayers(open.state, from: open.document, into: &payload)
         payload["notes"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(annotations))
         return try JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted, .sortedKeys])
     }
@@ -285,5 +286,119 @@ enum NativeTransferEdits {
         }
         updated += previous.keys.sorted().map { ["op": "delete", "id": $0] }
         return updated
+    }
+}
+
+
+private enum NativeRichExport {
+    static func mergeLayers(_ state: NativeReadingState, from document: NativeDocument, into payload: inout [String: Any]) {
+        guard !state.folds.isEmpty || !state.translations.isEmpty,
+              var units = payload["units"] as? [String: [String: Any]],
+              var meta = payload["meta"] as? [String: Any] else { return }
+
+        var translatedLanguages: Set<String> = []
+        for (id, source) in document.units {
+            guard var unit = units[id] else { continue }
+            var ladder = unit["lad"] as? [String: Any] ?? ["role": "context", "ev": document.evidence(source)]
+            let sentenceCount = source.sents.isEmpty && !source.toks.isEmpty ? 1 : source.sents.count
+            var merged = false
+            if let fold = state.folds[id], fold.unitID == id {
+                let evidence = fold.citations.compactMap { citation -> Int? in
+                    guard citation.id.unitID == id, let index = Int(citation.id.sentenceID),
+                          (0..<sentenceCount).contains(index) else { return nil }
+                    return index
+                }
+                ladder.merge(written(topic: fold.topic, takeaway: fold.takeaway, reason: fold.reason)) { _, new in new }
+                ladder["ev"] = Set(evidence).sorted()
+                ladder.removeValue(forKey: "glue")
+                switch fold.provenance {
+                case .firstSentence: ladder["model"] = "local"
+                case .model(let name): ladder["model"] = name
+                }
+                unit["lad"] = ladder
+                merged = true
+            }
+
+            var layers = unit["tr"] as? [String: Any] ?? [:]
+            for (language, results) in state.translations {
+                guard let result = results[id], result.unitID == id, result.language == language,
+                      let layer = translation(result, sentenceCount: sentenceCount) else { continue }
+                layers[language] = layer
+                translatedLanguages.insert(language)
+                unit["tr"] = layers
+                if unit["lad"] == nil { unit["lad"] = ladder }
+                merged = true
+            }
+            guard merged else { continue }
+            if source.sents.isEmpty, sentenceCount == 1 { unit["sents"] = [[0, source.toks.count]] }
+            units[id] = unit
+        }
+
+        if !translatedLanguages.isEmpty {
+            var languages = meta["langs"] as? [String] ?? []
+            var translated = meta["translated"] as? [String] ?? []
+            for language in [document.sourceLanguage] + translatedLanguages.sorted() where !languages.contains(language) {
+                languages.append(language)
+            }
+            for language in translatedLanguages.sorted() where !translated.contains(language) {
+                translated.append(language)
+            }
+            meta["langs"] = languages
+            meta["translated"] = translated
+        }
+
+        payload["units"] = units
+        payload["meta"] = meta
+    }
+
+    private static func translation(_ result: TranslationResult, sentenceCount: Int) -> [String: Any]? {
+        guard let first = result.sentences.first else { return nil }
+        var byIndex: [Int: String] = [:]
+        for sentence in result.sentences {
+            guard let index = Int(sentence.id), (0..<sentenceCount).contains(index) else { return nil }
+            byIndex[index] = sentence.text
+        }
+        var tokens: [[String: Any]] = []
+        var ranges: [[Int]] = []
+        for index in 0..<sentenceCount {
+            let start = tokens.count
+            if let sentence = byIndex[index] {
+                if !tokens.isEmpty { tokens[tokens.count - 1]["s"] = 1 }
+                tokens += tokenize(sentence)
+            }
+            // Desktop Brief uses source sentence indices, including when some source ranges were empty.
+            ranges.append([start, tokens.count])
+        }
+        let ladder = written(topic: result.fold?.topic ?? first.text,
+                             takeaway: result.fold?.takeaway ?? first.text, reason: result.fold?.reason)
+        return ["toks": tokens, "sents": ranges, "lad": ladder]
+    }
+
+    private static func written(topic: String, takeaway: String, reason: String?) -> [String: Any] {
+        var brief = tokenize(takeaway)
+        let takeawayCount = brief.count
+        if let reason, !brief.isEmpty {
+            brief[brief.count - 1]["s"] = 1
+            brief += tokenize(reason)
+        }
+        return ["brief": brief, "tn": takeawayCount, "topic": tokenize(topic)]
+    }
+
+    private static let tokenPattern = try! NSRegularExpression(pattern: #"\s+|\$[^\s$][^$\r\n]*\$|[\p{L}\p{M}\p{N}]+(?:['’-][\p{L}\p{M}\p{N}]+)*|\X"#)
+
+    private static func tokenize(_ text: String) -> [[String: Any]] {
+        var tokens: [[String: Any]] = []
+        tokenPattern.enumerateMatches(in: text, range: NSRange(text.startIndex..., in: text)) { match, _, _ in
+            guard let match, let range = Range(match.range, in: text) else { return }
+            let piece = text[range]
+            if piece.allSatisfy(\.isWhitespace) {
+                if !tokens.isEmpty { tokens[tokens.count - 1]["s"] = 1 }
+            } else if piece.count > 2, piece.first == "$", piece.last == "$" {
+                tokens.append(["x": String(piece.dropFirst().dropLast())])
+            } else {
+                tokens.append(["t": String(piece)])
+            }
+        }
+        return tokens
     }
 }
