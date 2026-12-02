@@ -8,6 +8,16 @@ import TextFoldIntelligence
 import TextFoldNativeBlocks
 
 final class NativeReaderTests: XCTestCase {
+    func testReversingMotionContinuesFromTheVisibleFraction() {
+        let motion = NativeLevelMotion(from: .key, to: .full, initial: 0, final: 1, duration: 1)
+        let halfway = motion.start.addingTimeInterval(0.5)
+        let reverse = NativeLevelMotion(from: .key, to: .full, initial: motion.progress(at: halfway),
+                                        final: 0, duration: 0.3, start: halfway)
+        XCTAssertEqual(reverse.progress(at: halfway), 0.5, accuracy: 0.0001)
+        XCTAssertLessThan(reverse.progress(at: halfway.addingTimeInterval(0.1)), 0.5)
+        XCTAssertEqual(reverse.progress(at: halfway.addingTimeInterval(1)), 0)
+    }
+
     func testCondensedPassageBadgesShareTopicRoles() {
         for level in [ReadingLevel.takeaway, .key, .brief] {
             XCTAssertEqual(NativePassageRole.badge("result", level: level), NativePassageRole("result"))

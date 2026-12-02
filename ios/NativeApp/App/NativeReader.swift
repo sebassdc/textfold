@@ -77,6 +77,11 @@ struct NativeReader: View {
     @State private var collapsedTopicSections: Set<NativeTopics.ID> = []
     @GestureState private var magnifying = false
     @State private var pinch: NativeReadingPinch?
+    @State private var pinchEnded: ContinuousClock.Instant?
+    @State private var passageWidth: CGFloat = 0
+    @State private var levelMotion: NativeLevelMotion?
+    @State private var motionCompletion: Task<Void, Never>?
+    @Environment(\.scenePhase) private var scenePhase
     @State private var focalScroll = NativePinchScroll()
     @State private var retainPinchAnchor = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -163,6 +168,10 @@ struct NativeReader: View {
             Task { await importNotes(result) }
         }
         .onChange(of: reading) { _, value in save(value) }
+        .onDisappear { stopMotion() }
+        .onChange(of: scenePhase) { _, phase in if phase != .active { stopMotion() } }
+        .onChange(of: reduceMotion) { _, enabled in if enabled { stopMotion() } }
+        .onChange(of: sheet) { _, value in if value != nil { stopMotion() } }
         .task { await observeAnnotations() }
         .task(id: incomingLink?.id) { await followLink() }
     }
@@ -206,6 +215,7 @@ struct NativeReader: View {
             .updating($magnifying) { _, active, _ in active = true }
             .onChanged { value in
                 if pinch == nil {
+                    stopMotion()
                     retainPinchAnchor = true
                     focalScroll.begin(at: value.startLocation, fallback: reading.unitID, topic: showsTopic)
                 }
@@ -232,7 +242,8 @@ struct NativeReader: View {
     }
 
     private func finishPinch(at destination: ReadingLevel?) {
-        guard pinch != nil else { return }
+        guard let last = pinch else { return }
+        pinchEnded = .now
         let wasTopic = showsTopic
         if let destination, destination != reading.level {
             reading.level = destination
@@ -246,6 +257,10 @@ struct NativeReader: View {
                     activeNoteID = nil
                 }
             }
+        }
+        if let destination, !reduceMotion, last.lower != .topic, last.lower != last.upper {
+            startMotion(from: last.lower, to: last.upper, initial: last.fraction,
+                        final: destination == last.upper ? 1 : 0, duration: 0.18)
         }
         pinch = nil
         focalScroll.isPinching = false
@@ -283,6 +298,7 @@ struct NativeReader: View {
                 }
             }
             .scrollTargetLayout()
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { passageWidth = $0 }
             .padding(.horizontal, readerMargins.margin)
             .padding(.vertical, 28)
             .frame(maxWidth: 760)
@@ -340,16 +356,12 @@ struct NativeReader: View {
         VStack(alignment: .leading, spacing: 9) {
             Group {
                 if let pinch, !reduceMotion, pinch.lower != pinch.upper {
-                    ReadingLevelBlend(progress: pinch.fraction) {
-                        unitText(unit, block: block, level: pinch.lower)
-                            .opacity(1 - pinch.fraction)
-                            .accessibilityHidden(pinch.nearest != pinch.lower)
-                        unitText(unit, block: block, level: pinch.upper)
-                            .opacity(pinch.fraction)
-                            .accessibilityHidden(pinch.nearest != pinch.upper)
+                    movingPassage(unit, block: block, from: pinch.lower, to: pinch.upper, progress: pinch.fraction)
+                } else if let motion = levelMotion, !reduceMotion {
+                    TimelineView(.animation) { clock in
+                        movingPassage(unit, block: block, from: motion.from, to: motion.to,
+                                      progress: motion.progress(at: clock.date))
                     }
-                    .clipped()
-                    .allowsHitTesting(false)
                 } else {
                     unitText(unit, block: block, level: reduceMotion ? reading.level : pinch?.lower ?? reading.level)
                 }
@@ -391,6 +403,53 @@ struct NativeReader: View {
             reading.unitID = unit.id
             reading.sentence = nil
             activeNoteID = nil
+        }
+    }
+
+    @ViewBuilder private func movingPassage(_ unit: NativeDocument.Unit, block: TextFoldNativeDocument.Block?,
+                               from: ReadingLevel, to: ReadingLevel, progress: Double) -> some View {
+        if let source = movingText(unit, level: from), let destination = movingText(unit, level: to),
+           passageWidth > 0, !source.isEmpty, !destination.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                let sourceRole = NativePassageRole.badge(unit.lad?.role, level: from)
+                let destinationRole = NativePassageRole.badge(unit.lad?.role, level: to)
+                if sourceRole != nil || destinationRole != nil {
+                    let visibility = sourceRole == nil ? progress : destinationRole == nil ? 1 - progress : 1
+                    ReadingLevelBlend(progress: visibility) {
+                        Color.clear.frame(height: 0)
+                        passageBadge(unit, sourceRole == nil ? to : from)
+                            .padding(.bottom, 5).opacity(visibility)
+                    }
+                    .clipped()
+                }
+                if source == destination {
+                    Text(verbatim: source)
+                        .font(.system(size: passageTextSize, design: .serif))
+                        .lineSpacing(readerLineSpacing.lineSpacing * passageTextSize / 18)
+                } else {
+                    let descriptor = UIFont.systemFont(ofSize: passageTextSize).fontDescriptor
+                    let font = UIFont(descriptor: descriptor.withDesign(.serif) ?? descriptor, size: passageTextSize)
+                    ReadingWordMorphView(from: source, to: destination, width: passageWidth, font: font,
+                                         lineSpacing: readerLineSpacing.lineSpacing * passageTextSize / 18, progress: progress) { fraction in
+                        ReadingLevelBlend(progress: fraction) {
+                            Text(verbatim: source).opacity(1 - fraction)
+                            Text(verbatim: destination).opacity(fraction)
+                        }
+                        .font(.system(size: passageTextSize, design: .serif))
+                        .lineSpacing(readerLineSpacing.lineSpacing * passageTextSize / 18)
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(progress < 0.5 ? source : destination)
+                }
+            }
+            .allowsHitTesting(false)
+        } else {
+            ReadingLevelBlend(progress: progress) {
+                unitText(unit, block: block, level: from).opacity(1 - progress).accessibilityHidden(progress >= 0.5)
+                unitText(unit, block: block, level: to).opacity(progress).accessibilityHidden(progress < 0.5)
+            }
+            .clipped()
+            .allowsHitTesting(false)
         }
     }
 
@@ -449,26 +508,54 @@ struct NativeReader: View {
         .textSelection(.enabled)
 
         return VStack(alignment: .leading, spacing: 5) {
-            if let role = NativePassageRole.badge(unit.lad?.role, level: level) {
-                Label {
-                    Text(role.label)
-                } icon: {
-                    Image(systemName: "circle.fill").foregroundStyle(role.color)
-                }
-                    .font(.caption.weight(.medium))
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(role.color.opacity(0.13), in: Capsule())
-                    .accessibilityLabel("Passage role: \(role.label)")
-            }
+            passageBadge(unit, level)
             prose
         }
     }
 
+    @ViewBuilder private func passageBadge(_ unit: NativeDocument.Unit, _ level: ReadingLevel) -> some View {
+        if let role = NativePassageRole.badge(unit.lad?.role, level: level) {
+            Label {
+                Text(role.label)
+            } icon: {
+                Image(systemName: "circle.fill").foregroundStyle(role.color)
+            }
+                .font(.caption.weight(.medium))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(role.color.opacity(0.13), in: Capsule())
+                .accessibilityLabel("Passage role: \(role.label)")
+        }
+    }
+
+    private func movingText(_ unit: NativeDocument.Unit, level: ReadingLevel) -> String? {
+        let marked = (annotationsByAnchor[unit.id] ?? []).filter { $0.passageHighlight != nil }
+        if let generated = generatedText(unit, at: level) {
+            guard !marked.contains(where: {
+                $0.generatedHighlight(in: generated, level: level, language: language, unitID: unit.id) != nil
+            }) else { return nil }
+            return generated
+        }
+        guard (unit.marker ?? "").isEmpty, (unit.depth ?? 0) == 0 else { return nil }
+        let tokens = document.tokens(unit, at: level, language: language)
+        guard tokens.allSatisfy({ $0.a == nil && $0.x == nil && ($0.f ?? "").isEmpty }) else { return nil }
+        guard !marked.contains(where: {
+            document.highlightTokens($0, in: unit, at: level, language: language, visible: tokens) != nil
+        }) else { return nil }
+        return document.text(tokens)
+    }
+
+    private func passageAction(_ action: () -> Void) {
+        // A second finger can lift over a button that moved there during reflow.
+        guard pinch == nil, !magnifying,
+              pinchEnded.map({ $0.duration(to: .now) >= .milliseconds(180) }) ?? true else { return }
+        action()
+    }
+
     @ViewBuilder private var unitActions: some View {
-        Button("Evidence", systemImage: "text.quote") { showEvidence() }
-        Button("Add note", systemImage: "square.and.pencil") { noteDraft = currentAnchor }
-        Button("Ask", systemImage: "sparkle.magnifyingglass") { showIntelligence() }
+        Button("Evidence", systemImage: "text.quote") { passageAction { showEvidence() } }
+        Button("Add note", systemImage: "square.and.pencil") { passageAction { noteDraft = currentAnchor } }
+        Button("Ask", systemImage: "sparkle.magnifyingglass") { passageAction { showIntelligence() } }
     }
 
     private var controls: some View {
@@ -731,12 +818,44 @@ struct NativeReader: View {
 
     private func setLevel(_ level: ReadingLevel) {
         guard reading.level != level else { return }
-        focalScroll.anchor = nil
+        let previous = reading.level
+        let ongoing = levelMotion
+        stopMotion()
+        if !reduceMotion, level != .topic, previous != .topic {
+            if let ongoing, level == ongoing.from || level == ongoing.to {
+                startMotion(from: ongoing.from, to: ongoing.to, initial: ongoing.progress(at: Date()),
+                            final: level == ongoing.to ? 1 : 0, duration: 0.42)
+            } else {
+                startMotion(from: previous, to: level, initial: 0, final: 1, duration: 0.42)
+            }
+            focalScroll.holdSelected(reading.unitID)
+        } else {
+            focalScroll.anchor = nil
+            if let id = reading.unitID { position.scrollTo(id: id, anchor: .top) }
+        }
         reading.level = level
-        if let id = reading.unitID { position.scrollTo(id: id, anchor: .top) }
+    }
+
+    private func startMotion(from: ReadingLevel, to: ReadingLevel, initial: Double, final: Double, duration: Double) {
+        stopMotion()
+        guard abs(final - initial) > 0.005 else { return }
+        let motion = NativeLevelMotion(from: from, to: to, initial: initial, final: final,
+                                      duration: duration * sqrt(abs(final - initial)))
+        levelMotion = motion
+        motionCompletion = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(motion.duration))
+            if !Task.isCancelled { levelMotion = nil }
+        }
+    }
+
+    private func stopMotion() {
+        motionCompletion?.cancel()
+        motionCompletion = nil
+        levelMotion = nil
     }
 
     private func jump(_ anchor: String) {
+        stopMotion()
         focalScroll.anchor = nil
         if reading.level == .topic { reading.level = .key }
         retainPinchAnchor = true
@@ -1114,6 +1233,12 @@ final class NativePinchScroll {
         anchor = NativePinchAnchor(at: point, frames: topic ? topicFrames : passageFrames, fallback: fallback)
     }
 
+    func holdSelected(_ id: String?) {
+        guard let id, let frame = passageFrames[id], let passage,
+              frame.maxY > 0, frame.minY < passage.bounds.height else { anchor = nil; return }
+        anchor = NativePinchAnchor(at: CGPoint(x: frame.midX, y: max(0, frame.minY)), frames: [id: frame], fallback: id)
+    }
+
     func topicDidScroll() {
         if !isPinching { anchor = nil }
     }
@@ -1169,6 +1294,20 @@ struct NativePinchScrollProbe: UIViewRepresentable {
                 ancestor = view.superview
             }
         }
+    }
+}
+
+struct NativeLevelMotion {
+    let from: ReadingLevel
+    let to: ReadingLevel
+    let initial: Double
+    let final: Double
+    let duration: Double
+    var start = Date()
+
+    func progress(at date: Date) -> Double {
+        let t = min(1, max(0, date.timeIntervalSince(start) / duration))
+        return initial + (final - initial) * t * t * (3 - 2 * t)
     }
 }
 

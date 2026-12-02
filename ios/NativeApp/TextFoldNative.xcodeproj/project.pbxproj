@@ -9,11 +9,13 @@
 /* Begin PBXBuildFile section */
 		098216101FA99B018DED6CD5 /* TextFoldSourcesImport in Frameworks */ = {isa = PBXBuildFile; productRef = 4D74E3D2F37A5532C2CBE111 /* TextFoldSourcesImport */; };
 		2975213B2CA391119AD9C33E /* ZIPFoundation in Frameworks */ = {isa = PBXBuildFile; productRef = B3AE4A52BB16F586BD2184FB /* ZIPFoundation */; };
+		2F50C983B89D194FB696E3C2 /* ReadingWordMorphTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 134B942D9D040D4D95E0FEF6 /* ReadingWordMorphTests.swift */; };
 		317EE4883B982B11C8734028 /* example.json in Resources */ = {isa = PBXBuildFile; fileRef = E1F84BF890F4B730C6689B28 /* example.json */; };
 		3560234B62DC75718D6092E1 /* TextFoldIntelligence in Frameworks */ = {isa = PBXBuildFile; productRef = 959A4D35866F2F8C6DA7C721 /* TextFoldIntelligence */; };
 		4B85F477E285E1EE78DBA1EA /* TextFoldDuoLayout in Frameworks */ = {isa = PBXBuildFile; productRef = 78697AA8118C08C3D442FE93 /* TextFoldDuoLayout */; };
 		58DE111498D69F55CD7BF26C /* OriginalDocumentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0EA9A374E29D396A064B2536 /* OriginalDocumentView.swift */; };
 		660B0B33241F65914771A610 /* NativeReaderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3CCCFD60D9C29FDFE2477C2 /* NativeReaderTests.swift */; };
+		810936EB53B22DE5E332A1A0 /* ReadingWordMorph.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3FCB25A54D57C941CA1C043E /* ReadingWordMorph.swift */; };
 		88AEB7ABCD7EB8DD0DDC290F /* TextFoldTransfer in Frameworks */ = {isa = PBXBuildFile; productRef = C5F639030075F4CD780C5386 /* TextFoldTransfer */; };
 		9CE3FEED814AFA0F1456F1FF /* NativeLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6DC1321B977CD8E1D485872 /* NativeLibrary.swift */; };
 		9E7647731C2FE765CB4AAD70 /* DesktopSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = 795B8E92F2D2C73BD3EDD273 /* DesktopSync.swift */; };
@@ -45,8 +47,10 @@
 /* Begin PBXFileReference section */
 		0EA9A374E29D396A064B2536 /* OriginalDocumentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OriginalDocumentView.swift; sourceTree = "<group>"; };
 		12678762618AEBBAB28C1FEC /* TextFoldNative.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = TextFoldNative.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		134B942D9D040D4D95E0FEF6 /* ReadingWordMorphTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadingWordMorphTests.swift; sourceTree = "<group>"; };
 		19AD41AC5BE6FC22BDE02283 /* Transfer */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Transfer; path = ../Transfer; sourceTree = SOURCE_ROOT; };
 		1F7B3C318CB8C3C1A16C8FB4 /* Import */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Import; path = ../Import; sourceTree = SOURCE_ROOT; };
+		3FCB25A54D57C941CA1C043E /* ReadingWordMorph.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadingWordMorph.swift; sourceTree = "<group>"; };
 		45A8FC723926900E7D54F487 /* Intelligence */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Intelligence; path = ../Intelligence; sourceTree = SOURCE_ROOT; };
 		491BC4495112E0611963E7B0 /* NativeDocument.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeDocument.swift; sourceTree = "<group>"; };
 		545125AC5212B8DF91A667D2 /* TextFoldNativeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextFoldNativeApp.swift; sourceTree = "<group>"; };
@@ -106,6 +110,7 @@
 			children = (
 				C3CCCFD60D9C29FDFE2477C2 /* NativeReaderTests.swift */,
 				F715A5D80CB8B5336D07A9C1 /* NativeSyncStoreTests.swift */,
+				134B942D9D040D4D95E0FEF6 /* ReadingWordMorphTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -156,6 +161,7 @@
 				DC529D7AEF65D2370E5569A8 /* NativeReader.swift */,
 				9FED5A519FA1A552B705FB7B /* NativeSyncStore.swift */,
 				0EA9A374E29D396A064B2536 /* OriginalDocumentView.swift */,
+				3FCB25A54D57C941CA1C043E /* ReadingWordMorph.swift */,
 				545125AC5212B8DF91A667D2 /* TextFoldNativeApp.swift */,
 			);
 			path = App;
@@ -278,6 +284,7 @@
 				B5923601669222A28BAC07EB /* NativeReader.swift in Sources */,
 				CAFD5AEEF426E344BE5F6875 /* NativeSyncStore.swift in Sources */,
 				58DE111498D69F55CD7BF26C /* OriginalDocumentView.swift in Sources */,
+				810936EB53B22DE5E332A1A0 /* ReadingWordMorph.swift in Sources */,
 				AFEE6ADE80006B703B710EC3 /* TextFoldNativeApp.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -288,6 +295,7 @@
 			files = (
 				660B0B33241F65914771A610 /* NativeReaderTests.swift in Sources */,
 				C249FDDFDFBCBF9667CF861F /* NativeSyncStoreTests.swift in Sources */,
+				2F50C983B89D194FB696E3C2 /* ReadingWordMorphTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -404,7 +412,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
@@ -470,7 +478,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;

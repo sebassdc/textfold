@@ -81,6 +81,8 @@ struct NativeDocument: Decodable, Sendable {
         let id: String
         let chunk: String?
         let role: String?
+        let marker: String?
+        let depth: Int?
         let toks: [Token]
         let sents: [[Int]]
         let lad: Ladder?
