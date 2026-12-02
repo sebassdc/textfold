@@ -242,7 +242,7 @@
         `<span class="sb-cn">${esc(T.sel_n.replace('{n}', chosen.size))}</span><button type="button" class="sb-cmove">${esc(T.sel_move)}</button>` +
         `<button type="button" class="sb-cdel">${esc(T.sel_delete)}</button>` +
         `<button type="button" class="sb-cx" title="${esc(T.sel_clear)}" aria-label="${esc(T.sel_clear)}">×</button></div>` : ''}
-      <div class="sb-foot"><a class="sb-zotero sb-notes${NOTES_PAGE ? ' on' : ''}" href="/notes"${NOTES_PAGE ? ' aria-current="page"' : ''}>${NOTES}${esc(T.sb_notes)}</a><button type="button" class="sb-zotero">${BOOKS}${esc(T.z_lib)}</button><button type="button" class="sb-settings">⚙ ${esc(T.settings)}</button>${window.TFTutorial && PAPER ? `<button type="button" class="sb-help">? ${esc(T.tut_open)}</button>` : ''}<div class="sb-model">${esc(modelLabel())}</div></div>
+      <div class="sb-foot"><a class="sb-zotero sb-notes${NOTES_PAGE ? ' on' : ''}" href="/notes"${NOTES_PAGE ? ' aria-current="page"' : ''}>${NOTES}${esc(T.sb_notes)}</a><button type="button" class="sb-zotero">${BOOKS}${esc(T.z_lib)}</button>${window.desktop ? '<button type="button" class="sb-settings sb-phone">Connect iPhone</button>' : ''}<button type="button" class="sb-settings">⚙ ${esc(T.settings)}</button>${window.TFTutorial && PAPER ? `<button type="button" class="sb-help">? ${esc(T.tut_open)}</button>` : ''}<div class="sb-model">${esc(modelLabel())}</div></div>
       <div class="sb-resize" role="separator" aria-orientation="vertical" tabindex="0" title="${esc(T.sb_resize)}" aria-label="${esc(T.sb_resize)}"></div>`;
     // polled every second while something generates: drawn again only when it changed, and where it was scrolled to
     const busy = jobs.some(live);
@@ -261,7 +261,9 @@
     side.querySelector('.sb-toggle').onclick = () => setCollapsed(true);
     side.querySelector('.sb-pin').onclick = () => setPinned(!pinned);
     side.querySelector('.rail-open').onclick = () => setCollapsed(false);
-    side.querySelectorAll('.sb-settings, .rail-settings').forEach((b) => { b.onclick = openSettings; });
+    side.querySelectorAll('.sb-settings:not(.sb-phone), .rail-settings').forEach((b) => { b.onclick = openSettings; });
+    const phone = side.querySelector('.sb-phone');
+    if (phone) phone.onclick = openPhoneSync;
     side.querySelector('button.sb-zotero').onclick = () => openLibrary();
     side.querySelectorAll('.sb-help, .rail-help').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); window.TFTutorial.open(uiLang); }; });
     side.querySelectorAll('.sb-del').forEach((b) => { b.onclick = (e) => { e.preventDefault(); e.stopPropagation(); deletePaper(b.dataset.del); }; });
@@ -1887,6 +1889,175 @@
     dlg.innerHTML = '<div class="st zlb"><p class="st-note">…</p></div>';
     dlg.showModal();
     load();
+  }
+
+  function openPhoneSync() {
+    const path = '/api/phone-sync';
+    const dlg = h('dialog', 'settings phone-sync', `<div class="st">
+      <h2 id="phone-sync-title">Connect iPhone</h2>
+      <p class="st-note">Connect both devices to the same Wi-Fi. Paired iPhones can access the papers you select.</p>
+      <div class="st-row">
+        <button type="button" data-action="start" hidden>Start sync</button>
+        <button type="button" data-action="stop" hidden>Stop sync</button>
+        <button type="button" data-action="refresh">Refresh status</button>
+      </div>
+      <fieldset class="phone-papers" hidden>
+        <legend>Papers to share</legend>
+        <div class="phone-paper-list"></div>
+        <button type="button" data-action="select">Save shared papers</button>
+      </fieldset>
+      <button type="button" data-action="pair" hidden>Generate pairing code</button>
+      <div class="phone-code" hidden>
+        <p class="st-note">Scan this one-time code in TextFold on your iPhone within five minutes.</p>
+        <div class="phone-qr" role="img" aria-label="iPhone pairing QR code"></div>
+        <button type="button" data-action="copy">Copy pairing payload</button>
+        <textarea aria-label="Pairing payload" readonly rows="3" hidden></textarea>
+      </div>
+      <section class="phone-clients" aria-label="Paired iPhones" hidden>
+        <h3>Paired iPhones</h3>
+        <div class="phone-client-list"></div>
+      </section>
+      <p class="st-note phone-status" role="status">Loading sync status…</p>
+      <p class="st-note warn phone-error" role="alert"></p>
+      <div class="st-row end"><button type="button" data-action="close">Close</button></div>
+    </div>`);
+    dlg.setAttribute('aria-labelledby', 'phone-sync-title');
+    document.body.append(dlg);
+    const find = (selector) => dlg.querySelector(selector);
+    const button = (action) => find(`[data-action="${action}"]`);
+    const paperList = find('.phone-paper-list'), clientList = find('.phone-client-list');
+    const code = find('.phone-code'), qrView = find('.phone-qr'), codeText = find('textarea');
+    const status = find('.phone-status'), error = find('.phone-error');
+    const selected = () => [...paperList.querySelectorAll('input:checked')].map((input) => input.value);
+    let state, busy = false, dirty = false, payload = '', expiry;
+
+    function clearCode() {
+      clearTimeout(expiry);
+      payload = '';
+      code.hidden = true;
+      codeText.hidden = true;
+      codeText.value = '';
+      qrView.replaceChildren();
+    }
+
+    function controls() {
+      for (const control of dlg.querySelectorAll('button, fieldset')) control.disabled = busy;
+      button('select').disabled = busy || !dirty;
+      button('pair').disabled = busy || dirty;
+    }
+
+    function update(next, saved) {
+      const newPhone = state && next.clients.some((client) => !state.clients.some((previous) => previous.id === client.id));
+      state = next;
+      if (!state.enabled || newPhone) clearCode();
+      button('start').hidden = state.enabled;
+      button('stop').hidden = !state.enabled;
+      button('pair').hidden = !state.enabled;
+      status.textContent = state.enabled ? 'Sync is on.' : 'Sync is off.';
+      find('.phone-papers').hidden = false;
+      if (saved || !dirty) {
+        const shared = new Set(state.documents);
+        paperList.replaceChildren(...papers.map((paper) => {
+          const label = h('label', 'st-opt');
+          label.append(Object.assign(h('input'), { type: 'checkbox', value: paper.id, checked: shared.has(paper.id) }),
+            paper.name || paper.titles?.[readLang] || paper.title || paper.id);
+          return label;
+        }));
+        if (!papers.length) paperList.textContent = 'There are no papers in your library.';
+        dirty = false;
+      }
+      find('.phone-clients').hidden = !state.clients.length;
+      clientList.replaceChildren(...state.clients.map((client) => {
+        const row = h('div', 'st-row');
+        const revoke = Object.assign(h('button'), { type: 'button', textContent: 'Revoke' });
+        revoke.dataset.action = 'revoke';
+        revoke.dataset.id = client.id;
+        revoke.setAttribute('aria-label', `Revoke ${client.name}`);
+        row.append(Object.assign(h('span'), { textContent: client.name }), revoke);
+        return row;
+      }));
+    }
+
+    paperList.onchange = () => {
+      const ids = selected(), shared = new Set(state.documents);
+      dirty = ids.length !== shared.size || ids.some((id) => !shared.has(id));
+      controls();
+    };
+    const failure = {
+      refresh: 'Could not read sync status. Try Refresh status.',
+      start: 'Could not start sync. Check your local network and refresh status before retrying.',
+      stop: 'Could not stop sync. Refresh status and try again.',
+      select: 'Could not save shared papers. Try saving again.',
+      pair: 'Could not display the pairing code. Generate a new code and try again.',
+      revoke: 'Could not revoke this iPhone. Refresh status and try again.',
+    };
+    async function run(action, id) {
+      if (busy) return;
+      busy = true;
+      error.textContent = '';
+      controls();
+      try {
+        if (action === 'pair') {
+          clearCode();
+          const { qrcode } = await import('/static/vendor/qrcode/qrcode-2.0.4.mjs');
+          const requestedAt = Date.now();
+          const pairing = await api(path, { action });
+          const text = JSON.stringify(pairing).replace(/[^\x00-\x7F]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`);
+          const qr = qrcode(0, 'M');
+          qr.addData(text);
+          qr.make();
+          qrView.innerHTML = qr.createSvgTag({ cellSize: 4, scalable: true });
+          payload = text;
+          code.hidden = false;
+          status.textContent = 'Pairing code ready.';
+          expiry = setTimeout(() => {
+            clearCode();
+            status.textContent = 'Pairing code expired. Generate a new code to connect.';
+          }, Math.max(0, requestedAt + 300000 - Date.now()));
+        } else if (action === 'copy') {
+          try {
+            await navigator.clipboard.writeText(payload);
+            status.textContent = 'Pairing payload copied.';
+          } catch {
+            if (payload) {
+              codeText.value = payload;
+              codeText.hidden = false;
+              status.textContent = 'Select and copy the pairing payload from the text box.';
+            }
+          }
+        } else {
+          if (action === 'stop') clearCode();
+          const body = action === 'select' ? { action, documents: selected() }
+            : action === 'revoke' ? { action, id } : { action };
+          update(await api(path, action === 'refresh' ? undefined : body), action === 'select');
+        }
+      } catch (err) {
+        status.textContent = '';
+        error.textContent = failure[action] + (action === 'pair' ? '' : ` ${err.message}`);
+      } finally {
+        busy = false;
+        controls();
+        if (action === 'copy' && !codeText.hidden) {
+          codeText.focus();
+          codeText.select();
+        } else if (document.activeElement === document.body || document.activeElement === dlg) {
+          const control = button(action);
+          (control && !control.hidden && !control.disabled ? control : button('refresh')).focus();
+        }
+      }
+    }
+
+    dlg.onclick = (event) => {
+      const control = event.target.closest('button[data-action]');
+      if (!control) return;
+      const { action, id } = control.dataset;
+      if (action === 'close') dlg.close();
+      else run(action, id);
+    };
+    dlg.oncancel = (event) => { if (busy) event.preventDefault(); };
+    dlg.onclose = () => { clearCode(); dlg.remove(); };
+    dlg.showModal();
+    run('refresh');
   }
 
   // ── settings: the model, the agents on this computer, the API providers (ThoughtDAG's model access) ──

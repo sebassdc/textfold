@@ -603,3 +603,14 @@ dialog.settings.news { width: min(560px, calc(100vw - 32px)); }
 .zl-no { flex: none; font-size: 12px; color: var(--faint); }
 @media (max-width: 720px) { .zl-body { grid-template-columns: 1fr; height: auto; } .zl-tree { max-height: 30vh; } .zl-items { max-height: 50vh; } }
 .ca-form .st-meta.ok { color: var(--r-result); }
+
+/* iPhone pairing in the desktop library */
+.phone-sync button { font: 550 13px var(--sans); color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 7px; padding: 6px 10px; cursor: pointer; }
+.phone-sync button:disabled { opacity: .55; cursor: default; }
+.phone-papers { min-width: 0; margin: 12px 0; padding: 8px 12px 12px; border: 1px solid var(--line); border-radius: 8px; }
+.phone-paper-list { max-height: 185px; overflow: auto; overflow-wrap: anywhere; margin-bottom: 6px; }
+.phone-code textarea { width: 100%; box-sizing: border-box; margin-top: 8px; }
+.phone-qr { width: min(100%, 280px); margin: 8px 0; }
+.phone-qr svg { display: block; width: 100%; height: auto; }
+.phone-clients h3 { margin: 12px 0 4px; font-size: 14px; }
+.phone-client-list span { overflow-wrap: anywhere; }
