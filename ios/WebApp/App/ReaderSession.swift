@@ -133,7 +133,7 @@ final class ReaderSession {
         let result = try await engine().fold(documentID: entry.id.uuidString, units: [unit])
         try Task.checkCancellation()
         guard let fold = result.first else { throw IntelligenceError.invalidResponse }
-        if fold.reason == nil, let prior = state.generated?.folds[unit.id], prior.reason != nil {
+        if fold.provenance == .firstSentence, let prior = state.generated?.folds[unit.id], prior.provenance != .firstSentence {
             return prior
         }
         var generated = state.generated ?? .init()
@@ -149,7 +149,7 @@ final class ReaderSession {
             throw ReaderError.sourceLanguage
         }
         var folds: [String: FoldResult] = [:]
-        if let fold = state.generated?.folds[unit.id], fold.reason != nil { folds[unit.id] = fold }
+        if let fold = state.generated?.folds[unit.id], fold.provenance != .firstSentence { folds[unit.id] = fold }
         let translations = try await engine().translate(
             documentID: entry.id.uuidString, units: [unit], language: language, folds: folds
         )

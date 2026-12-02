@@ -68,7 +68,7 @@ because the desktop rules are Python code with desktop metadata dependencies. Th
 exercise the mirrored budgets through the fold entry point.
 
 - Desktop gives the model the title, abstract, marked outline, heading, sibling units in reading order,
-  caption and environment metadata, and section tables. Native sees one numbered unit at a time.
+  caption and environment metadata, and section tables. The native reader supplies the document title and section heading with each numbered unit.
   It cannot resolve references across units, use table findings, or coordinate unit takeaways so they
   tell the section's argument in order.
 - Desktop asks for each unit's rhetorical role and a section takeaway and topic. It gives a section

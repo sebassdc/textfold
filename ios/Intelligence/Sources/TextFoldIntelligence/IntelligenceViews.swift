@@ -215,7 +215,7 @@ public struct IntelligenceActionsView: View {
                         await MainActor.run {
                             completed += 1
                             let previous = folds[result.unitID] ?? existingFolds[result.unitID]
-                            if result.provenance != .firstSentence || previous?.reason == nil {
+                            if result.provenance != .firstSentence || previous == nil || previous?.provenance == .firstSentence {
                                 folds[result.unitID] = result
                                 onFold(result)
                             }
@@ -224,7 +224,7 @@ public struct IntelligenceActionsView: View {
                 case .translate:
                     translations = translations.filter { $0.value.language == requestedLanguage.trimmed.lowercased() }
                     let selectedFolds = existingFolds.merging(folds) { _, new in new }
-                        .filter { $0.value.reason != nil }
+                        .filter { $0.value.provenance != .firstSentence }
                     _ = try await engine.translate(
                         documentID: documentID, units: units, language: requestedLanguage, folds: selectedFolds
                     ) { result in

@@ -37,7 +37,7 @@ public struct AppleModelProvider: ModelProvider {
         do {
             let response = try await session.respond(
                 to: Prompt(request.inputJSON),
-                schema: request.operation.schema,
+                schema: request.schema,
                 options: GenerationOptions(samplingMode: .greedy)
             )
             return Data(response.content.jsonString.utf8)

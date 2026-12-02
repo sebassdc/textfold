@@ -168,7 +168,7 @@ public actor IntelligenceEngine {
     }
 
     private func foldRequest(_ unit: SourceUnit, policy: FoldPolicy) throws -> ModelRequest {
-        let input = FoldInput(sentences: numbered(unit.sentences))
+        let input = FoldInput(documentTitle: unit.documentTitle, sectionTitle: unit.sectionTitle, sentences: numbered(unit.sentences))
         let json = String(decoding: try JSONEncoder().encode(input), as: UTF8.self)
         return ModelRequest(operation: .fold, inputJSON: json, foldRules: policy.instructions)
     }
@@ -225,13 +225,13 @@ private func isASCIILetter(_ byte: UInt8) -> Bool {
     (65...90).contains(byte) || (97...122).contains(byte)
 }
 
-private func writtenLines(topic: String, takeaway: String, reason: String) throws -> WrittenLines {
+private func writtenLines(topic: String, takeaway: String, reason: String, sourceHasReason: Bool) throws -> WrittenLines {
     let topic = topic.trimmed
     let takeaway = takeaway.trimmed
     let reason = reason.trimmed
-    guard !topic.isEmpty, !takeaway.isEmpty, !reason.isEmpty,
+    guard !topic.isEmpty, !takeaway.isEmpty,
           let phrase = takeaway.range(of: topic, options: [.literal, .caseInsensitive]),
-          !topic.contains(where: \.isNewline), isSingleSentence(takeaway), isSingleSentence(reason) else {
+          !topic.contains(where: \.isNewline), isSingleSentence(takeaway), sourceHasReason ? isSingleSentence(reason) : reason.isEmpty else {
         throw IntelligenceError.invalidResponse
     }
     return WrittenLines(topic: String(takeaway[phrase]), takeaway: takeaway, reason: reason)
@@ -264,6 +264,8 @@ private func numbered(_ sentences: [EvidenceSentence]) -> [NumberedSentence] {
 }
 
 private struct FoldInput: Encodable {
+    let documentTitle: String?
+    let sectionTitle: String?
     let sentences: [NumberedSentence]
 }
 
@@ -290,6 +292,7 @@ private struct WrittenLines: Encodable {
 }
 
 private struct TranslationInput: Encodable {
+    let formatVersion = 2
     struct Prompt: Encodable {
         let language: String
         let languageName: String?
@@ -304,7 +307,7 @@ private struct TranslationInput: Encodable {
     init(unit: SourceUnit, language: String, fold: FoldResult?) throws {
         if let fold {
             guard fold.unitID == unit.id, fold.full.utf8.elementsEqual(unit.full.utf8),
-                  fold.reason != nil, !fold.citations.isEmpty,
+                  fold.provenance != .firstSentence, !fold.citations.isEmpty,
                   fold.citations.allSatisfy(unit.citations.contains) else {
                 throw IntelligenceError.invalidSource(unit.id)
             }
@@ -319,8 +322,8 @@ private struct TranslationInput: Encodable {
             language: language,
             languageName: Locale(identifier: "en").localizedString(forIdentifier: language),
             sentences: numbered(unit.sentences),
-            fold: fold.flatMap { fold in
-                fold.reason.map { WrittenLines(topic: fold.topic, takeaway: fold.takeaway, reason: $0) }
+            fold: fold.map { fold in
+                WrittenLines(topic: fold.topic, takeaway: fold.takeaway, reason: fold.reason ?? "")
             }
         )
     }
@@ -343,7 +346,7 @@ private extension TranslationReply {
         case (nil, nil):
             translatedFold = nil
         case (let source?, let reply?):
-            let lines = try writtenLines(topic: reply.topic, takeaway: reply.takeaway, reason: reply.reason)
+            let lines = try writtenLines(topic: reply.topic, takeaway: reply.takeaway, reason: reply.reason, sourceHasReason: source.reason != nil)
             let spans = unit.sentences.flatMap(\.protectedText)
             try preserve(spans, in: source.takeaway, translation: lines.takeaway)
             try preserve(spans, in: source.reason ?? "", translation: lines.reason)

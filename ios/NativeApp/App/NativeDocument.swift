@@ -230,7 +230,8 @@ struct NativeDocument: Decodable, Sendable {
         }
         let full = text(unit.toks)
         return SourceUnit(id: unit.id, full: full, sentences: sentences.isEmpty && !full.isEmpty
-            ? [EvidenceSentence(id: "0", text: full)] : sentences)
+            ? [EvidenceSentence(id: "0", text: full)] : sentences,
+                          documentTitle: meta.title, sectionTitle: chunks.first { $0.id == unit.chunk }?.title)
     }
 
     func anchor(_ unit: Unit, level: ReadingLevel, sentence: Int?, language: String, displayed: String) -> NoteAnchor {

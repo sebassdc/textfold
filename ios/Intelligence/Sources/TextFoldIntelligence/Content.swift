@@ -17,7 +17,13 @@ public struct SourceUnit: Codable, Equatable, Sendable, Identifiable {
     public let full: String
     public let sentences: [EvidenceSentence]
 
-    public init(id: String, full: String, sentences: [EvidenceSentence]) {
+    public let documentTitle: String?
+    public let sectionTitle: String?
+
+    public init(id: String, full: String, sentences: [EvidenceSentence],
+                documentTitle: String? = nil, sectionTitle: String? = nil) {
+        self.documentTitle = documentTitle
+        self.sectionTitle = sectionTitle
         self.id = id
         self.full = full
         self.sentences = sentences
@@ -68,7 +74,7 @@ public struct TranslatedFold: Codable, Equatable, Sendable {
     public let takeaway: String
     public let reason: String
     public let citations: [SourceCitation]
-    public var key: String { takeaway + " " + reason }
+    public var key: String { reason.isEmpty ? takeaway : takeaway + " " + reason }
 }
 
 public struct TranslationResult: Codable, Equatable, Sendable, Identifiable {
