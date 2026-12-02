@@ -78,7 +78,7 @@ struct NativeReader: View {
     @AppStorage("native.topicMap") private var topicMap = false
     @State private var collapsedTopicSections: Set<NativeTopics.ID> = []
     @GestureState private var magnifying = false
-    @State private var pinch: NativeReadingPinch?
+    @State private var gesture = ReadingPinchState()
     @State private var motionText = MotionTextCache()
     @State private var pinchEnded: ContinuousClock.Instant?
     @State private var passageWidth: CGFloat = 0
@@ -201,7 +201,7 @@ struct NativeReader: View {
     }
 
     private var topicPassageID: String? {
-        (pinch != nil || reading.level == .topic ? focalScroll.anchor?.id : nil) ?? reading.unitID
+        (gesture.isActive || reading.level == .topic ? focalScroll.anchor?.id : nil) ?? reading.unitID
     }
 
     private var reader: some View {
@@ -234,20 +234,20 @@ struct NativeReader: View {
             .updating($magnifying) { _, active, _ in active = true }
             .onChanged { value in
                 let preview = NativeReadingPinch(from: reading.level, magnification: value.magnification)
-                if pinch == nil {
+                if !gesture.isActive {
                     guard preview.lower != reading.level || preview.upper != reading.level else { return }
                     stopMotion()
                     retainPinchAnchor = true
                     focalScroll.begin(at: value.startLocation, fallback: reading.unitID, topic: showsTopic)
                 }
-                if !showsTopic || pinch == nil { pinch = preview }
+                if !showsTopic || !gesture.isActive { gesture.update(preview) }
             }
             .onEnded { value in
                 let destination = NativeReadingPinch(from: reading.level, magnification: value.magnification)
                 finishPinch(at: destination.nearest)
             })
         .onChange(of: magnifying) { _, active in
-            if !active, pinch != nil { finishPinch(at: nil) }
+            if !active, gesture.isActive { finishPinch(at: nil) }
         }
         .background(Color(uiColor: .systemBackground))
     }
@@ -257,7 +257,7 @@ struct NativeReader: View {
     }
 
     private func finishPinch(at destination: ReadingLevel?) {
-        guard let last = pinch else { return }
+        guard let last = gesture.preview else { return }
         pinchEnded = .now
         let wasTopic = showsTopic
         if let destination, destination != reading.level {
@@ -277,7 +277,7 @@ struct NativeReader: View {
             startMotion(from: last.lower, to: last.upper, initial: last.fraction,
                         final: destination == last.upper ? 1 : 0, duration: 0.18)
         }
-        pinch = nil
+        gesture.end()
         focalScroll.isPinching = false
         if wasTopic && !showsTopic { revealPinchPassage() }
     }
@@ -323,7 +323,7 @@ struct NativeReader: View {
         .onPreferenceChange(NativePinchFrames.self) { focalScroll.update($0, topic: false) }
         .scrollPosition($position, anchor: .top)
         .onChange(of: position.viewID(type: String.self)) { _, id in
-            if !retainPinchAnchor, pinch == nil, position.isPositionedByUser, let id, document.units[id] != nil, id != reading.unitID {
+            if !retainPinchAnchor, !gesture.isActive, position.isPositionedByUser, let id, document.units[id] != nil, id != reading.unitID {
                 reading.unitID = id
                 reading.sentence = nil
                 activeNoteID = nil
@@ -335,7 +335,7 @@ struct NativeReader: View {
             }
         }
         .onScrollPhaseChange { _, phase in
-            if phase == .interacting, pinch == nil {
+            if phase == .interacting, !gesture.isActive {
                 retainPinchAnchor = false
                 focalScroll.anchor = nil
             }
@@ -367,7 +367,7 @@ struct NativeReader: View {
 
     private func unitRow(_ unit: NativeDocument.Unit, block: TextFoldNativeDocument.Block? = nil) -> some View {
         VStack(alignment: .leading, spacing: 9) {
-            Group {
+            ReadingPinchContent(gesture: gesture) { pinch in
                 if let pinch, !reduceMotion, pinch.lower != .topic, pinch.lower != pinch.upper {
                     movingPassage(unit, block: block, from: pinch.lower, to: pinch.upper, progress: pinch.fraction)
                 } else if let motion = levelMotion, !reduceMotion {
@@ -564,7 +564,7 @@ struct NativeReader: View {
 
     private func passageAction(_ action: () -> Void) {
         // A second finger can lift over a button that moved there during reflow.
-        guard pinch == nil, !magnifying,
+        guard !gesture.isActive, !magnifying,
               pinchEnded.map({ $0.duration(to: .now) >= .milliseconds(180) }) ?? true else { return }
         action()
     }
@@ -1310,6 +1310,8 @@ struct NativePinchScrollProbe: UIViewRepresentable {
             var ancestor = superview
             while let view = ancestor {
                 if let scroll = view as? UIScrollView {
+                    // Two-finger translation otherwise competes with the focal-point correction.
+                    scroll.panGestureRecognizer.maximumNumberOfTouches = 1
                     attach?(scroll)
                     return
                 }
@@ -1350,6 +1352,31 @@ struct NativeLevelMotion {
         let t = min(1, max(0, date.timeIntervalSince(start) / duration))
         return initial + (final - initial) * t * t * (3 - 2 * t)
     }
+}
+
+@Observable
+private final class ReadingPinchState {
+    private(set) var isActive = false
+    private(set) var preview: NativeReadingPinch?
+
+    func update(_ value: NativeReadingPinch) {
+        if !isActive { isActive = true }
+        preview = value
+    }
+
+    func end() {
+        isActive = false
+        preview = nil
+    }
+}
+
+// Only passage bodies observe each gesture sample. The library, toolbar and scroll container
+// need to know when a gesture begins or ends.
+private struct ReadingPinchContent<Content: View>: View {
+    let gesture: ReadingPinchState
+    @ViewBuilder let content: (NativeReadingPinch?) -> Content
+
+    var body: some View { content(gesture.preview) }
 }
 
 struct NativeReadingPinch {
