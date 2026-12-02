@@ -51,7 +51,8 @@ struct NativeReader: View {
     let keychain: ProviderKeychain
     let preference: DuoReaderPreference
     let incomingLink: NativeReaderLink?
-    private let renderedUnitIDs: Set<String>
+    private let unplacedUnitIDs: [String]
+    private let translatedUnits: [String: Set<String>]
 
     @State private var reading: NativeReadingState
     @State private var pane: DuoReaderPane?
@@ -78,6 +79,7 @@ struct NativeReader: View {
     @State private var collapsedTopicSections: Set<NativeTopics.ID> = []
     @GestureState private var magnifying = false
     @State private var pinch: NativeReadingPinch?
+    @State private var motionText = MotionTextCache()
     @State private var pinchEnded: ContinuousClock.Instant?
     @State private var passageWidth: CGFloat = 0
     @State private var levelMotion: NativeLevelMotion?
@@ -101,7 +103,15 @@ struct NativeReader: View {
         self.keychain = keychain
         self.preference = preference
         self.incomingLink = incomingLink
-        renderedUnitIDs = Set(opened.richBlocks.blocks.compactMap(\.unitID))
+        let rendered = Set(opened.richBlocks.blocks.compactMap(\.unitID))
+        unplacedUnitIDs = opened.document.unitOrder.filter { !rendered.contains($0) }
+        var translated: [String: Set<String>] = [:]
+        for unit in opened.document.units.values {
+            for (code, layer) in unit.tr ?? [:] where layer.toks != nil {
+                translated[code, default: []].insert(unit.id)
+            }
+        }
+        translatedUnits = translated
         var saved = opened.state
         if saved.unitID.flatMap({ opened.document.units[$0] }) == nil {
             saved.unitID = opened.document.unitOrder.first
@@ -116,8 +126,7 @@ struct NativeReader: View {
     private var language: String { reading.language ?? document.sourceLanguage }
     private var sources: [SourceUnit] { unit.map { [document.source($0)].filter { !$0.sentences.isEmpty } } ?? [] }
     private var languages: [String] {
-        let embedded = document.units.values.flatMap { $0.tr?.keys.map { $0 } ?? [] }
-        return Set(embedded + Array(reading.translations.keys)).subtracting([document.sourceLanguage]).sorted()
+        Set(translatedUnits.keys).union(reading.translations.keys).subtracting([document.sourceLanguage]).sorted()
     }
 
     var body: some View {
@@ -171,7 +180,12 @@ struct NativeReader: View {
         .fileImporter(isPresented: $importingNotes, allowedContentTypes: [.json]) { result in
             Task { await importNotes(result) }
         }
-        .onChange(of: reading) { _, value in save(value) }
+        .onChange(of: reading) { previous, value in
+            if previous.language != value.language || previous.folds != value.folds || previous.translations != value.translations {
+                motionText.clear()
+            }
+            save(value)
+        }
         .onDisappear { stopMotion() }
         .onChange(of: scenePhase) { _, phase in if phase != .active { stopMotion() } }
         .onChange(of: reduceMotion) { _, enabled in if enabled { stopMotion() } }
@@ -226,7 +240,7 @@ struct NativeReader: View {
                     retainPinchAnchor = true
                     focalScroll.begin(at: value.startLocation, fallback: reading.unitID, topic: showsTopic)
                 }
-                pinch = preview
+                if !showsTopic || pinch == nil { pinch = preview }
             }
             .onEnded { value in
                 let destination = NativeReadingPinch(from: reading.level, magnification: value.magnification)
@@ -288,7 +302,7 @@ struct NativeReader: View {
                     }
                     .id(id)
                 }
-                ForEach(document.unitOrder.filter { id in !renderedUnitIDs.contains(id) }, id: \.self) { id in
+                ForEach(unplacedUnitIDs, id: \.self) { id in
                     if let unit = document.units[id] {
                         VStack(alignment: .leading, spacing: 9) {
                             unitRow(unit)
@@ -528,6 +542,10 @@ struct NativeReader: View {
     }
 
     private func movingText(_ unit: NativeDocument.Unit, level: ReadingLevel) -> String? {
+        motionText.text(unit.id, at: level) { plainText(unit, level: level) }
+    }
+
+    private func plainText(_ unit: NativeDocument.Unit, level: ReadingLevel) -> String? {
         let marked = (annotationsByAnchor[unit.id] ?? []).filter { $0.passageHighlight != nil }
         if let generated = generatedText(unit, at: level) {
             guard !marked.contains(where: {
@@ -601,7 +619,10 @@ struct NativeReader: View {
             if !languages.isEmpty {
                 Picker("Reading language", selection: Binding(get: { language }, set: { reading.language = $0 })) {
                     ForEach([document.sourceLanguage] + languages, id: \.self) { code in
-                        Text(Locale.current.localizedString(forIdentifier: code) ?? code).tag(code)
+                        let name = Locale.current.localizedString(forIdentifier: code) ?? code
+                        let count = code == document.sourceLanguage ? document.units.count :
+                            (translatedUnits[code] ?? []).union(reading.translations[code]?.keys.map { $0 } ?? []).count
+                        Text(count < document.units.count ? "\(name) · \(count)/\(document.units.count) passages" : name).tag(code)
                     }
                 }
             }
@@ -846,6 +867,7 @@ struct NativeReader: View {
     }
 
     private func stopMotion() {
+        motionText.clear()
         motionCompletion?.cancel()
         motionCompletion = nil
         levelMotion = nil
@@ -1010,7 +1032,10 @@ struct NativeReader: View {
                     marks[target.row, default: []].append(note)
                 }
             }
-            if marks != annotationsByAnchor { annotationsByAnchor = marks }
+            if marks != annotationsByAnchor {
+                motionText.clear()
+                annotationsByAnchor = marks
+            }
         } catch {
             if !Task.isCancelled { self.error = error.localizedDescription }
         }
@@ -1292,6 +1317,25 @@ struct NativePinchScrollProbe: UIViewRepresentable {
             }
         }
     }
+}
+
+/// A nil value selects the formatted crossfade. Cache that decision as well as plain text.
+final class MotionTextCache {
+    private struct Key: Hashable {
+        let unit: String
+        let level: ReadingLevel
+    }
+    private var entries: [Key: String?] = [:]
+
+    func text(_ unit: String, at level: ReadingLevel, resolve: () -> String?) -> String? {
+        let key = Key(unit: unit, level: level)
+        if let cached = entries[key] { return cached }
+        let result = resolve()
+        entries.updateValue(result, forKey: key)
+        return result
+    }
+
+    func clear() { entries.removeAll(keepingCapacity: true) }
 }
 
 struct NativeLevelMotion {

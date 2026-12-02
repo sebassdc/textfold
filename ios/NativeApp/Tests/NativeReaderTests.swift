@@ -8,6 +8,18 @@ import TextFoldIntelligence
 import TextFoldNativeBlocks
 
 final class NativeReaderTests: XCTestCase {
+    func testMotionTextRetainsPlainAndFormattedDecisionsUntilInvalidated() {
+        let cache = MotionTextCache()
+        var calls = 0
+        for _ in 0..<4 {
+            XCTAssertEqual(cache.text("river", at: .key) { calls += 1; return "river" }, "river")
+            XCTAssertNil(cache.text("river", at: .full) { calls += 1; return nil })
+        }
+        XCTAssertEqual(calls, 2)
+        cache.clear()
+        XCTAssertEqual(cache.text("river", at: .full) { "translated" }, "translated")
+    }
+
     func testReversingMotionContinuesFromTheVisibleFraction() {
         let motion = NativeLevelMotion(from: .key, to: .full, initial: 0, final: 1, duration: 1)
         let halfway = motion.start.addingTimeInterval(0.5)
