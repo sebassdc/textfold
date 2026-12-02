@@ -1,0 +1,26 @@
+.topbar button, .zoombar button, .selbar button, .langmenu button, .nl-item button {
+  min-height: 36px;
+}
+.zoom { padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+.textfold-end-focus, .selbar [data-act="ask"], .np-acts [data-act="ask"], .chatbtn { display: none; }
+@media (pointer: coarse) {
+  .topbar { gap: 4px; }
+  .topbar .tagline, .legend { display: none; }
+  .topbar button { min-width: 36px; }
+  .topbar .savebtn { display: none; }
+  .zoombar button { min-height: 44px; }
+  .selbar { z-index: 1000; max-width: calc(100vw - 16px); }
+  .npop { max-height: min(55vh, 460px); }
+  html.focus .textfold-end-focus {
+    display: block;
+    position: fixed;
+    z-index: 1200;
+    top: 8px;
+    right: 8px;
+    border: 1px solid currentColor;
+    border-radius: 20px;
+    background: Canvas;
+    color: CanvasText;
+    padding: 10px 14px;
+  }
+}
