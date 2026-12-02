@@ -51,6 +51,7 @@ struct NativeReader: View {
     let keychain: ProviderKeychain
     let preference: DuoReaderPreference
     let incomingLink: NativeReaderLink?
+    private let renderedUnitIDs: Set<String>
 
     @State private var reading: NativeReadingState
     @State private var pane: DuoReaderPane?
@@ -100,6 +101,7 @@ struct NativeReader: View {
         self.keychain = keychain
         self.preference = preference
         self.incomingLink = incomingLink
+        renderedUnitIDs = Set(opened.richBlocks.blocks.compactMap(\.unitID))
         var saved = opened.state
         if saved.unitID.flatMap({ opened.document.units[$0] }) == nil {
             saved.unitID = opened.document.unitOrder.first
@@ -286,7 +288,7 @@ struct NativeReader: View {
                     }
                     .id(id)
                 }
-                ForEach(document.unitOrder.filter { id in !renderedIDs.contains(id) }, id: \.self) { id in
+                ForEach(document.unitOrder.filter { id in !renderedUnitIDs.contains(id) }, id: \.self) { id in
                     if let unit = document.units[id] {
                         VStack(alignment: .leading, spacing: 9) {
                             unitRow(unit)
@@ -325,8 +327,6 @@ struct NativeReader: View {
             }
         }
     }
-
-    private var renderedIDs: Set<String> { Set(opened.richBlocks.blocks.compactMap(\.unitID)) }
 
     private var title: some View {
         VStack(alignment: .leading, spacing: 8) {
