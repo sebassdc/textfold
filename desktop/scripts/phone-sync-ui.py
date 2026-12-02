@@ -50,11 +50,10 @@ def exercise(base):
             response = page.request.post(f"{base}/api/import",
                                          data={"name": title + ".md", "text": f"# {title}\n\nA paragraph."})
             assert response.ok
-        # A normal browser lacks the Electron preload sentinel.
+        news = page.request.get(f"{base}/api/whatsnew").json()
+        page.request.post(f"{base}/api/whatsnew", data={"seen": news["version"]})
+        context.add_init_script("localStorage.setItem('textfold.tutorialDone', '1');")
         page.goto(base)
-        expect(page.get_by_role("button", name="Connect iPhone")).to_have_count(0)
-        context.add_init_script("window.desktop = {}; localStorage.setItem('textfold.tutorialDone', '1');")
-        page.reload()
         page.get_by_role("button", name="Connect iPhone").click()
         dialog = page.get_by_role("dialog", name="Connect iPhone")
         status = dialog.get_by_role("status")
