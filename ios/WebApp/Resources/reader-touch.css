@@ -2,7 +2,7 @@
   min-height: 36px;
 }
 .zoom { padding-bottom: max(8px, env(safe-area-inset-bottom)); }
-.textfold-end-focus, .selbar [data-act="ask"], .np-acts [data-act="ask"], .chatbtn { display: none; }
+.textfold-end-focus, .chatbtn { display: none; }
 @media (pointer: coarse) {
   .topbar { gap: 4px; }
   .topbar .tagline, .legend { display: none; }
@@ -24,3 +24,6 @@
     padding: 10px 14px;
   }
 }
+
+.selbar { flex-wrap: wrap; }
+.textfold-source-quotes { padding-inline-start: 1.5em; font-size: .9em; }

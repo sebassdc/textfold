@@ -18,6 +18,12 @@ packages:
     path: DuoLayout
   TextFoldTransfer:
     path: Transfer
+  TextFoldIntelligence:
+    path: Intelligence
+  TextFoldSourcesImport:
+    path: SourcesImport
+  TextFoldZotero:
+    path: Zotero
 targets:
   TextFoldWeb:
     type: application
@@ -35,6 +41,9 @@ targets:
       - package: TextFoldImport
       - package: TextFoldDuoLayout
       - package: TextFoldTransfer
+      - package: TextFoldIntelligence
+      - package: TextFoldSourcesImport
+      - package: TextFoldZotero
     info:
       path: WebApp/App/Info.plist
       properties:

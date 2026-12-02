@@ -11,12 +11,14 @@ final class OfflineReader: NSObject, WKNavigationDelegate, WKUIDelegate, WKScrip
     private let mermaid: URL
     private let startup: String
     private let onMessage: (String, Any) throws -> Any?
+    private let onAsk: (([String: Any]) async throws -> [String: Any])?
     private let onLink: (URL) -> Void
     private let onStatus: (ReaderStatus) -> Void
     private weak var webView: WKWebView?
 
     init(id: UUID, html: String, bridge: String, mermaid: URL, initialValues: [String: String],
          fragment: String, onMessage: @escaping (String, Any) throws -> Any?,
+         onAsk: (([String: Any]) async throws -> [String: Any])? = nil,
          onLink: @escaping (URL) -> Void, onStatus: @escaping (ReaderStatus) -> Void) throws {
         var components = URLComponents()
         components.scheme = Self.scheme
@@ -28,6 +30,7 @@ final class OfflineReader: NSObject, WKNavigationDelegate, WKUIDelegate, WKScrip
         self.mermaid = mermaid
         self.startup = "{ const initialValues = \(try ReaderPage.json(initialValues));\n\(bridge)\n}"
         self.onMessage = onMessage
+        self.onAsk = onAsk
         self.onLink = onLink
         self.onStatus = onStatus
     }
@@ -58,6 +61,29 @@ final class OfflineReader: NSObject, WKNavigationDelegate, WKUIDelegate, WKScrip
     func note(id: String) {
         webView?.callAsyncJavaScript("window.__textfoldMobile?.openNote(id)",
                                       arguments: ["id": id], in: nil, in: .page, completionHandler: nil)
+    }
+
+    func updateContent(unitID: String, unit: [String: Any], language: String?, name: String?) async throws {
+        guard let webView else { throw ReaderError.missingDocument }
+        _ = try await webView.callAsyncJavaScript(
+            "await window.__textfoldMobile.updateContent(id, unit, language, name)",
+            arguments: ["id": unitID, "unit": unit, "language": language as Any? ?? NSNull(), "name": name as Any? ?? NSNull()],
+            in: nil, contentWorld: .page
+        )
+    }
+
+    func laptopNotes(_ enabled: Bool) {
+        webView?.callAsyncJavaScript("window.__textfoldMobile.laptopNotes(enabled)",
+                                     arguments: ["enabled": enabled], in: nil, in: .page, completionHandler: nil)
+    }
+
+    func editNote(id: String, text: String, completion: @escaping (Error?) -> Void) {
+        guard let webView else { completion(ReaderError.missingDocument); return }
+        webView.callAsyncJavaScript("await window.__textfoldMobile.editNote(id, text)",
+                                    arguments: ["id": id, "text": text], in: nil, in: .page) { result in
+            if case .failure(let error) = result { completion(error) }
+            else { completion(nil) }
+        }
     }
 
     func current() async throws -> WebLibraryStore.ReadingPosition? {
@@ -190,6 +216,13 @@ final class OfflineReader: NSObject, WKNavigationDelegate, WKUIDelegate, WKScrip
               let body = message.body as? [String: Any], let action = body["action"] as? String,
               let value = body["value"] else {
             replyHandler(nil, "Reader action is unavailable.")
+            return
+        }
+        if action == "ask", let request = value as? [String: Any], let onAsk {
+            Task {
+                do { replyHandler(try await onAsk(request), nil) }
+                catch { replyHandler(nil, error.localizedDescription) }
+            }
             return
         }
         do { replyHandler(try onMessage(action, value), nil) }

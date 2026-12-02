@@ -1,5 +1,6 @@
 import SwiftUI
 import UniformTypeIdentifiers
+import TextFoldZotero
 
 @main
 struct TextFoldApp: App {
@@ -26,6 +27,9 @@ struct LibraryView: View {
     @State private var order = LibraryOrder.recent
     @State private var pickingFiles = false
     @State private var showingTrash = false
+    @State private var showingSettings = false
+    @State private var showingZotero = false
+    @State private var zoteroEntry: LibraryModel.Entry?
     @State private var entryToRename: LibraryModel.Entry?
     @State private var name = ""
     @State private var input: InputKind?
@@ -93,6 +97,7 @@ struct LibraryView: View {
                             ForEach(LibraryOrder.allCases) { option in Text(option.rawValue).tag(option) }
                         }
                         Button("Recently Deleted", systemImage: "trash") { showingTrash = true }
+                        Button("AI Settings", systemImage: "gearshape") { showingSettings = true }
                     } label: {
                         Label("Library options", systemImage: "ellipsis.circle")
                     }
@@ -101,6 +106,7 @@ struct LibraryView: View {
                     Menu {
                         Button("Choose Files", systemImage: "folder") { pickingFiles = true }
                         Button("Import Link", systemImage: "link") { input = .link }
+                        Button("Import from Zotero", systemImage: "books.vertical") { showingZotero = true }
                         Button("Paste Text", systemImage: "text.alignleft") { input = .text }
                     } label: {
                         Label("Import", systemImage: "plus")
@@ -126,9 +132,21 @@ struct LibraryView: View {
             }
             .sheet(isPresented: $showingTrash) { recentlyDeleted }
             .sheet(item: $input) { kind in
-                TextIntake(kind: kind) { text in
+                TextIntake(kind: kind, onImport: { try await model.importText($0, isLink: kind == .link) }) {
                     input = nil
-                    Task { if let entry = await model.importText(text, isLink: kind == .link) { open(entry) } }
+                    open($0)
+                }
+            }
+            .sheet(isPresented: $showingSettings) { ReaderModelSettings() }
+            .sheet(isPresented: $showingZotero, onDismiss: {
+                if let zoteroEntry { open(zoteroEntry) }
+                zoteroEntry = nil
+            }) {
+                ZoteroBrowser { source in
+                    let entry = try await model.importZotero(source)
+                    try Task.checkCancellation()
+                    zoteroEntry = entry
+                    showingZotero = false
                 }
             }
             .alert("Rename document", isPresented: Binding(get: { entryToRename != nil }, set: { if !$0 { entryToRename = nil } })) {
@@ -243,31 +261,52 @@ private enum InputKind: String, Identifiable {
 
 private struct TextIntake: View {
     let kind: InputKind
-    let onImport: (String) -> Void
+    let onImport: (String) async throws -> LibraryModel.Entry
+    let onOpen: (LibraryModel.Entry) -> Void
     @Environment(\.dismiss) private var dismiss
     @FocusState private var focused: Bool
     @State private var text = ""
+    @State private var pending: String?
+    @State private var message: String?
 
     var body: some View {
         NavigationStack {
             Form {
                 if kind == .link {
-                    TextField("https://", text: $text)
+                    TextField("URL, DOI, arXiv or PMC identifier", text: $text)
                         .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                         .focused($focused)
                 } else {
                     TextEditor(text: $text).frame(minHeight: 180).focused($focused).accessibilityLabel("Document text")
                 }
+                if pending != nil { ProgressView("Importing…") }
+                if let message { Text(message).foregroundStyle(.secondary) }
             }
             .navigationTitle(kind.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Import") { onImport(text) }.disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    Button("Import") {
+                        focused = false
+                        pending = text
+                    }
+                    .disabled(pending != nil || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
             .onAppear { focused = true }
+            .task(id: pending) {
+                guard let pending else { return }
+                message = nil
+                defer { self.pending = nil }
+                do {
+                    let entry = try await onImport(pending)
+                    try Task.checkCancellation()
+                    onOpen(entry)
+                } catch {
+                    if !Task.isCancelled { message = error.localizedDescription }
+                }
+            }
         }
     }
 }

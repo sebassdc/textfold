@@ -9,6 +9,7 @@ struct ReaderState: Codable {
 
     var storage: [String: String] = [:]
     var bookmarks: [Bookmark] = []
+    var generated: ReaderGeneratedContent?
 
     static func currentNotes(_ storage: [String: String], for page: ReaderPage) -> [[String: Any]]? {
         guard let json = storage[notesKey(for: page)],

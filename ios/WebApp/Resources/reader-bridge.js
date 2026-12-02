@@ -2,18 +2,30 @@
   const send = (action, value) => window.webkit.messageHandlers.textfold.postMessage({ action, value });
   Object.defineProperty(window, 'textfoldSend', { value: send });
   const values = new Map(Object.entries(initialValues));
+  const writes = new Map();
+  function save(key, value) {
+    if (values.get(key) === value && writes.has(key)) return writes.get(key);
+    values.set(key, value);
+    const write = send('storage', { key, value }).catch(error => {
+      if (writes.get(key) === write) writes.delete(key);
+      showError(error);
+      throw error;
+    });
+    writes.set(key, write);
+    return write;
+  }
+  Object.defineProperty(window, 'textfoldSave', { value: save });
   const local = {
     get length() { return values.size; },
     key(index) { return [...values.keys()][index] ?? null; },
     getItem(key) { return values.get(String(key)) ?? null; },
     setItem(key, value) {
       key = String(key); value = String(value);
-      if (values.get(key) === value) return;
-      values.set(key, value);
-      send('storage', { key, value }).catch(error => showError(error));
+      save(key, value).catch(() => {});
     },
     removeItem(key) {
       values.delete(String(key));
+      writes.delete(String(key));
       send('storage', { key: String(key), value: null }).catch(error => showError(error));
     }
   };

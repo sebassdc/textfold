@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import TextFoldIntelligence
 
 @MainActor @Observable
 final class ReaderSession {
@@ -9,10 +10,16 @@ final class ReaderSession {
         let temporary: Bool
     }
 
+    struct Passage: Identifiable {
+        let id: String
+        let quote: String
+    }
+
     struct Note: Identifiable {
         let id: String
-        let text: String
+        var text: String
         let quote: String
+        var isQuestion = false
     }
 
     let entry: WebLibraryStore.Entry
@@ -21,6 +28,18 @@ final class ReaderSession {
     let fragment: String
     private var state = ReaderState()
     private var page: ReaderPage?
+    private var basePage: ReaderPage?
+    private let provider: () throws -> (any ModelProvider)?
+    private var asks: [String: Task<AskAnswer, Error>] = [:]
+    private(set) var sourcePassage: Passage?
+    private(set) var sourceCitations: [TextFoldIntelligence.SourceCitation] = []
+    private(set) var sourceCoverage: String?
+    private(set) var sourcePDF: URL?
+    var passageActions: Passage?
+    var noteDraft: Note?
+    var laptop = false {
+        didSet { reader?.laptopNotes(laptop) }
+    }
     private(set) var reader: OfflineReader?
     private(set) var status = ReaderStatus.loading
     private(set) var original: URL?
@@ -32,14 +51,22 @@ final class ReaderSession {
     var export: Export?
     var failure: String?
 
-    init(entry: WebLibraryStore.Entry, store: WebLibraryStore, resources: ReaderResources, fragment: String) {
+    init(entry: WebLibraryStore.Entry, store: WebLibraryStore, resources: ReaderResources, fragment: String,
+         provider: @escaping () throws -> (any ModelProvider)? = {
+             try ReaderAISettings.read().makeProvider(keychain: ReaderAISettings.keychain)
+         }) {
         self.entry = entry
         self.store = store
         self.resources = resources
         self.fragment = fragment
+        self.provider = provider
     }
 
     func load(openLink: @escaping (URL) -> Void) {
+        cancelAsks()
+        sourcePassage = nil
+        sourceCitations = []
+        source = nil
         reader = nil
         status = .loading
         do {
@@ -57,8 +84,19 @@ final class ReaderSession {
             if let position = current.readingPosition, let language = position.language {
                 page.payload["lang"] = language
             }
+            let metadata = page.payload["mobileImport"] as? [String: Any]
+            let coverage = metadata?["coverage"] as? String
+            sourceCoverage = coverage == "abstract" ? "Abstract only" : nil
+            sourcePDF = (metadata?["pdfURL"] as? String).flatMap(URL.init(string:))
+                .flatMap { ["http", "https"].contains($0.scheme?.lowercased() ?? "") ? $0 : nil }
+            basePage = page
+            state.generated?.apply(to: &page)
             let folder = ReaderStorage.directory(root: store.rootURL, id: entry.id).appendingPathComponent("original")
             original = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).first
+            if let interrupted = interruptedNotes(page) {
+                state.storage[ReaderState.notesKey(for: page)] = try ReaderPage.json(interrupted)
+                try ReaderStorage.write(state, root: store.rootURL, id: entry.id)
+            }
             let html = try resources.html(page, mobile: true)
             self.page = page
             refreshNotes()
@@ -75,12 +113,136 @@ final class ReaderSession {
             reader = try OfflineReader(id: entry.id, html: html, bridge: resources.bridge, mermaid: resources.mermaid, initialValues: storage,
                                        fragment: fragment, onMessage: { [weak self] action, value in
                 try self?.receive(action, value: value)
+            }, onAsk: { [weak self] fields in
+                guard let self else { throw ReaderError.missingDocument }
+                return try await self.ask(fields)
             }, onLink: { [weak self] url in
                 if url.scheme == "textfold" { openLink(url) }
                 else { self?.externalLink = url }
-            }, onStatus: { [weak self] status in self?.status = status })
+            }, onStatus: { [weak self] status in
+                self?.status = status
+                if status == .ready, self?.laptop == true { self?.reader?.laptopNotes(true) }
+            })
         } catch {
             status = .failed(error.localizedDescription)
+        }
+    }
+
+    func fold(_ passage: Passage) async throws -> FoldResult {
+        let unit = try sourceUnit(passage.id).source
+        let result = try await engine().fold(documentID: entry.id.uuidString, units: [unit])
+        try Task.checkCancellation()
+        guard let fold = result.first else { throw IntelligenceError.invalidResponse }
+        if fold.reason == nil, let prior = state.generated?.folds[unit.id], prior.reason != nil {
+            return prior
+        }
+        var generated = state.generated ?? .init()
+        generated.folds[unit.id] = fold
+        try await apply(generated, to: unit.id, language: nil)
+        return fold
+    }
+
+    func translate(_ passage: Passage, language: String) async throws -> TranslationResult {
+        let unit = try sourceUnit(passage.id).source
+        let base = (basePage?.payload["meta"] as? [String: Any])?["lang"] as? String ?? "en"
+        guard language.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() != base.lowercased() else {
+            throw ReaderError.sourceLanguage
+        }
+        var folds: [String: FoldResult] = [:]
+        if let fold = state.generated?.folds[unit.id], fold.reason != nil { folds[unit.id] = fold }
+        let translations = try await engine().translate(
+            documentID: entry.id.uuidString, units: [unit], language: language, folds: folds
+        )
+        try Task.checkCancellation()
+        guard let result = translations.first else { throw IntelligenceError.invalidResponse }
+        var generated = state.generated ?? .init()
+        generated.translations[unit.id, default: [:]][result.language] = result
+        try await apply(generated, to: unit.id, language: result.language)
+        return result
+    }
+
+    func folded(_ passage: Passage) -> FoldResult? { state.generated?.folds[passage.id] }
+
+    private func apply(_ generated: ReaderGeneratedContent, to id: String, language: String?) async throws {
+        guard var updated = basePage else { throw ReaderError.missingDocument }
+        generated.apply(to: &updated)
+        guard let unit = (updated.payload["units"] as? [String: [String: Any]])?[id],
+              let reader else { throw ReaderError.missingDocument }
+        var next = state
+        next.generated = generated
+        try persist(next)
+        page = updated
+        updateSource(id)
+        let names = updated.payload["langs"] as? [String: String]
+        try await reader.updateContent(unitID: id, unit: unit, language: language,
+                                        name: language.flatMap { names?[$0] })
+    }
+
+    func cancelAsks() {
+        for task in asks.values { task.cancel() }
+    }
+
+    private func ask(_ fields: [String: Any]) async throws -> [String: Any] {
+        guard let request = fields["request"] as? String, request.utf8.count <= 128, asks[request] == nil,
+              let anchor = fields["anchor"] as? [String: Any], let id = anchor["unit"] as? String,
+              let question = fields["question"] as? String, question.utf8.count <= 16_384
+        else { throw IntelligenceError.noEvidence }
+        let unit = try sourceUnit(id).cited(anchor["sents"] as? [Int])
+        let history = (fields["history"] as? [[String: String]] ?? []).suffix(12).compactMap { turn -> AskTurn? in
+            guard let question = turn["question"], let answer = turn["answer"] else { return nil }
+            return AskTurn(question: question, answer: answer)
+        }
+        let engine = try engine()
+        let document = entry.id.uuidString
+        let task = Task { try await engine.ask(documentID: document, units: [unit], question: question, history: history) }
+        asks[request] = task
+        defer { asks.removeValue(forKey: request) }
+        let response = try await task.value
+        // Only resolved source IDs become reader citation chips.
+        let answer = response.turn.answer.replacingOccurrences(of: "[[", with: "[ [")
+        return ["a": answer, "takeaway": answer, "model": response.model,
+                "cites": Array(Set(response.citations.map(\.id.unitID))).sorted(),
+                "sourceQuotes": response.citations.map(\.quote)]
+    }
+
+    private func sourceUnit(_ id: String) throws -> ReaderPassage {
+        guard let basePage else { throw ReaderError.missingDocument }
+        return try ReaderPassage(unitID: id, page: basePage)
+    }
+
+    private func updateSource(_ id: String) {
+        guard let source = try? sourceUnit(id).source else { return }
+        sourcePassage = Passage(id: id, quote: source.full)
+        sourceCitations = state.generated?.folds[id]?.citations ?? []
+        if sourceCitations.isEmpty, let unit = (page?.payload["units"] as? [String: [String: Any]])?[id],
+           let indices = (unit["lad"] as? [String: Any])?["ev"] as? [Int] {
+            sourceCitations = indices.filter(source.sentences.indices.contains).map { index in
+                let sentence = source.sentences[index]
+                return .init(unitID: id, sentenceID: sentence.id, quote: sentence.text)
+            }
+        }
+    }
+
+    private func engine() throws -> IntelligenceEngine {
+        IntelligenceEngine(resultsDirectory: ReaderStorage.directory(root: store.rootURL, id: entry.id)
+            .appendingPathComponent("intelligence", isDirectory: true), provider: try provider())
+    }
+
+    private func interruptedNotes(_ page: ReaderPage) -> [[String: Any]]? {
+        let notes = ReaderState.currentNotes(state.storage, for: page) ?? page.payload["notes"] as? [[String: Any]] ?? []
+        guard notes.contains(where: { ($0["thread"] as? [[String: Any]])?.contains(where: { $0["pending"] as? Bool == true }) == true })
+        else { return nil }
+        return notes.map { original in
+            guard let thread = original["thread"] as? [[String: Any]] else { return original }
+            var note = original
+            note["thread"] = thread.map { original in
+                guard original["pending"] as? Bool == true else { return original }
+                var turn = original
+                turn["pending"] = nil
+                turn["error"] = "The request was interrupted. Send the question again."
+                return turn
+            }
+            return note
         }
     }
 
@@ -158,12 +320,26 @@ final class ReaderSession {
             let quote = (anchor?["quote"] as? [String: Any])?["exact"] as? String ?? ""
             let question = ((note["thread"] as? [[String: Any]])?.first?["q"] as? String) ?? ""
             let text = (note["text"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? question
-            return Note(id: id, text: text.isEmpty && quote.isEmpty ? "Document note" : text, quote: quote)
+            return Note(id: id, text: text.isEmpty && quote.isEmpty ? "Document note" : text, quote: quote, isQuestion: note["kind"] as? String == "ask")
         }
     }
 
     private func receive(_ action: String, value: Any) throws -> Any? {
         switch action {
+        case "sourceUnit", "passage":
+            if let id = value as? String {
+                updateSource(id)
+                if action == "passage", sourcePassage?.id == id { passageActions = sourcePassage }
+            }
+            return nil
+        case "editNote":
+            if let note = value as? [String: String], let id = note["id"], let text = note["text"] {
+                noteDraft = Note(id: id, text: text, quote: note["quote"] ?? "")
+            }
+            return nil
+        case "cancelAsk":
+            if let request = value as? String { asks[request]?.cancel() }
+            return nil
         case "storage":
             guard let item = value as? [String: Any], let key = item["key"] as? String,
                   let page else { return nil }

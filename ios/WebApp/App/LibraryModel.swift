@@ -1,7 +1,10 @@
+import CryptoKit
 import Foundation
 import Observation
 import TextFoldImport
+import TextFoldSourcesImport
 import TextFoldTransfer
+import TextFoldZotero
 
 @MainActor @Observable
 final class LibraryModel {
@@ -15,10 +18,10 @@ final class LibraryModel {
     var notice: String?
     var isImporting = false
 
-    func start() {
+    func start(rootURL: URL? = nil) {
         guard library == nil else { return }
         do {
-            let library = try WebLibraryStore.applicationSupport()
+            let library = try rootURL.map(WebLibraryStore.init(rootURL:)) ?? WebLibraryStore.applicationSupport()
             let resources = try ReaderResources()
             if try (library.entries() + library.entries(inTrash: true)).allSatisfy({ !$0.isExample }) {
                 _ = try library.importHTML(from: resources.example, isExample: true)
@@ -84,26 +87,35 @@ final class LibraryModel {
         return errors.isEmpty && imported.count == 1 ? imported.first : nil
     }
 
-    func importText(_ string: String, isLink: Bool) async -> Entry? {
-        guard let library, !isImporting else { return nil }
+    func importText(_ string: String, isLink: Bool) async throws -> Entry {
+        guard let library, !isImporting else { throw ReaderError.importBusy }
         isImporting = true
         defer { isImporting = false }
-        do {
-            let payload: SharedImport.Payload
-            if isLink {
-                guard let url = URL(string: string.trimmingCharacters(in: .whitespacesAndNewlines)),
-                      url.scheme?.lowercased() == "https" else { throw ReaderError.invalidLink }
-                payload = .link(url)
-            } else {
-                payload = .text(string)
-            }
-            let result = try await Self.importShared(SharedImport(payload), library: library)
-            try refresh()
-            return result.entry
-        } catch {
-            failure = error.localizedDescription
-            return nil
+        let result = if isLink {
+            try await Self.importSource(string, library: library)
+        } else {
+            try await Self.importShared(SharedImport(.text(string)), library: library)
         }
+        try refresh()
+        return result.entry
+    }
+
+    func importZotero(_ source: ZoteroImportSource) async throws -> Entry {
+        guard let library, !isImporting else { throw ReaderError.importBusy }
+        isImporting = true
+        defer { isImporting = false }
+        let result: WebLibraryStore.ImportResult
+        switch source {
+        case .link(let url, let reference):
+            result = try await Self.importSource(url.absoluteString, zotero: reference, library: library)
+        case .file(let url, let fileName, let reference):
+            let task = Task.detached(priority: .userInitiated) {
+                try Self.importFile(url, name: fileName, zotero: reference, library: library)
+            }
+            result = try await withTaskCancellationHandler { try await task.value } onCancel: { task.cancel() }
+        }
+        try refresh()
+        return result.entry
     }
 
     func rename(_ entry: Entry, to title: String) {
@@ -157,7 +169,8 @@ final class LibraryModel {
         }
     }
 
-    nonisolated private static func importFile(_ url: URL, library: WebLibraryStore) throws -> WebLibraryStore.ImportResult {
+    nonisolated private static func importFile(_ url: URL, name: String? = nil, zotero: ZoteroReference? = nil,
+                                               library: WebLibraryStore) throws -> WebLibraryStore.ImportResult {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         var readError: NSError?
@@ -167,7 +180,9 @@ final class LibraryModel {
         }
         if let readError { throw readError }
         guard let data = try read?.get() else { throw ReaderError.unsupportedFile }
-        return try importData(data, filename: url.lastPathComponent, library: library)
+        let metadata = ImportMetadata(zotero: zotero.map(ImportMetadata.Zotero.init))
+        return try importData(data, filename: name ?? url.lastPathComponent, origin: zotero?.sourceURL,
+                              title: zotero?.title, metadata: metadata, library: library)
     }
 
     nonisolated private static func importShared(_ item: SharedImport, library: WebLibraryStore) async throws -> WebLibraryStore.ImportResult {
@@ -183,26 +198,34 @@ final class LibraryModel {
             let extracted = snapshot.read?.defuddle?.html ?? snapshot.read?.readability?.html ?? snapshot.html
             (data, name, origin) = (Data(extracted.utf8), (snapshot.title ?? "Safari capture") + ".html", URL(string: snapshot.url))
         case .link(let url):
-            data = try await fetchArticle(url)
-            name = (url.host ?? "Web page") + ".html"
-            origin = url
+            return try await importSource(url.absoluteString, library: library)
         }
-        return try await Task.detached(priority: .userInitiated) {
+        let task = Task.detached(priority: .userInitiated) {
             try importData(data, filename: name, origin: origin, library: library)
-        }.value
+        }
+        return try await withTaskCancellationHandler { try await task.value } onCancel: { task.cancel() }
     }
 
-    nonisolated private static func importData(_ bytes: Data, filename: String, origin: URL? = nil,
-                                               library: WebLibraryStore) throws -> WebLibraryStore.ImportResult {
+    nonisolated private static func importData(
+        _ bytes: Data, filename: String, origin: URL? = nil, title: String? = nil,
+        metadata: ImportMetadata = .init(), library: WebLibraryStore) throws -> WebLibraryStore.ImportResult {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
-        let basename = safeFilename(filename)
-        let ext = URL(fileURLWithPath: basename).pathExtension.lowercased()
+        try Task.checkCancellation()
+        let ext = URL(fileURLWithPath: filename).pathExtension.lowercased()
+        let stem = safeFilename((filename as NSString).deletingPathExtension)
+        let basename = ext.isEmpty ? stem : stem + "." + safeFilename(ext)
         if ["html", "htm", "xhtml"].contains(ext), let text = String(data: bytes, encoding: .utf8),
-           let page = try? ReaderPage(html: text) {
+           var page = try? ReaderPage(html: text) {
             let source = folder.appendingPathComponent(basename)
-            try bytes.write(to: source, options: .atomic)
+            if metadata.zotero != nil {
+                try metadata.decorate(&page, title: nil)
+                try page.archive().write(to: source, options: .atomic)
+            } else {
+                try bytes.write(to: source, options: .atomic)
+            }
+            try Task.checkCancellation()
             let result = try library.importHTML(from: source)
             if let pdf = page.payload["pdf"] as? String, let original = Data(base64Encoded: pdf),
                original.starts(with: Data("%PDF".utf8)) {
@@ -210,10 +233,13 @@ final class LibraryModel {
             }
             return result
         }
-        let document = try TextFoldImporter.importData(bytes, fileName: basename, sourceURL: origin)
-        let page = ReaderPage(payload: try document.assembled)
+        let document = try TextFoldImporter.importData(bytes, fileName: basename, sourceURL: origin,
+                                                       language: metadata.provenance?.language)
+        var page = ReaderPage(payload: try document.assembled)
+        try metadata.decorate(&page, title: title)
         let envelope = folder.appendingPathComponent(basename + ".html")
         try page.archive().write(to: envelope, options: .atomic)
+        try Task.checkCancellation()
         let result = try library.importHTML(from: envelope)
         try retain(document.original, named: basename, id: result.entry.id, library: library)
         return result
@@ -236,27 +262,104 @@ final class LibraryModel {
         try SharedImport.readFile(url, limit: 100 * 1024 * 1024)
     }
 
-    nonisolated private static func fetchArticle(_ url: URL) async throws -> Data {
-        guard url.scheme?.lowercased() == "https", url.host != nil, url.user == nil, url.password == nil else {
-            throw ReaderError.invalidLink
+    nonisolated private static func importSource(
+        _ input: String, zotero: ZoteroReference? = nil, library: WebLibraryStore
+    ) async throws -> WebLibraryStore.ImportResult {
+        let source = try await SourceImporter().fetch(input)
+        let metadata = ImportMetadata(
+            inputURL: source.inputURL, coverage: source.coverage, provenance: source.provenance,
+            pdfURL: source.pdfURL, bibliography: source.bibliography, figures: source.figures,
+            zotero: zotero.map(ImportMetadata.Zotero.init)
+        )
+        let bytes: Data
+        let ext: String
+        if source.coverage == .pdfOnly {
+            guard let url = source.pdfURL else { throw SourceImportError.noFullText(source.inputURL) }
+            bytes = try await fetchPDF(url)
+            ext = "pdf"
+        } else {
+            bytes = Data(source.content.utf8)
+            ext = source.format == .markdown ? "md" : "txt"
         }
+        let task = Task.detached(priority: .userInitiated) {
+            try importData(bytes, filename: source.title + "." + ext, origin: source.provenance.linkBaseURL,
+                           title: source.title, metadata: metadata, library: library)
+        }
+        return try await withTaskCancellationHandler { try await task.value } onCancel: { task.cancel() }
+    }
+
+    nonisolated private static func fetchPDF(_ url: URL) async throws -> Data {
+        guard ["http", "https"].contains(url.scheme?.lowercased() ?? ""), url.host != nil,
+              url.user == nil, url.password == nil else { throw ReaderError.invalidLink }
         let configuration = URLSessionConfiguration.ephemeral
         configuration.httpShouldSetCookies = false
         configuration.urlCredentialStorage = nil
         configuration.timeoutIntervalForRequest = 25
+        configuration.timeoutIntervalForResource = 60
         let session = URLSession(configuration: configuration)
-        defer { session.finishTasksAndInvalidate() }
+        defer { session.invalidateAndCancel() }
         let (stream, response) = try await session.bytes(from: url)
-        guard let http = response as? HTTPURLResponse,
-              (200..<300).contains(http.statusCode), http.url?.scheme == "https",
-              ["text/html", "application/xhtml+xml"].contains(http.mimeType ?? "") else {
-            throw ReaderError.unsupportedFile
-        }
+        guard let http = response as? HTTPURLResponse, let final = http.url,
+              ["http", "https"].contains(final.scheme?.lowercased() ?? ""), final.user == nil, final.password == nil
+        else { throw SourceImportError.invalidResponse(url) }
+        guard (200..<300).contains(http.statusCode) else { throw SourceImportError.httpStatus(http.statusCode, final) }
+        let limit = 50 * 1024 * 1024
+        guard response.expectedContentLength <= limit
+        else { throw SourceImportError.responseTooLarge(final, limit: limit) }
         var data = Data()
         for try await byte in stream {
-            guard data.count < SharedImport.maxSnapshotBytes else { throw SharedImportError.tooLarge }
+            guard data.count < limit else { throw SourceImportError.responseTooLarge(final, limit: limit) }
             data.append(byte)
         }
+        guard data.starts(with: Data("%PDF".utf8)) else { throw SourceImportError.unsupportedContent(final) }
         return data
+    }
+}
+
+private struct ImportMetadata: Encodable, Sendable {
+    var inputURL: URL?
+    var coverage: SourceDocument.Coverage?
+    var provenance: SourceProvenance?
+    var pdfURL: URL?
+    var bibliography: [TextFoldSourcesImport.SourceCitation]?
+    var figures: [SourceFigure]?
+    var zotero: Zotero?
+
+    struct Zotero: Encodable, Sendable {
+        let libraryID: String
+        let itemKey: String
+        let attachmentKey: String?
+        let title: String
+        let citekey: String?
+        let sourceURL: URL?
+
+        init(_ value: ZoteroReference) {
+            libraryID = value.libraryID
+            itemKey = value.itemKey
+            attachmentKey = value.attachmentKey
+            title = value.title
+            citekey = value.citekey
+            sourceURL = value.sourceURL
+        }
+    }
+
+    func decorate(_ page: inout ReaderPage, title: String?) throws {
+        guard provenance != nil || zotero != nil, var meta = page.payload["meta"] as? [String: Any] else { return }
+        if let title, !title.isEmpty { meta["title"] = title }
+        if let provenance {
+            meta["html_url"] = provenance.pageURL.absoluteString
+            if let inputURL {
+                meta["abs_url"] = inputURL.absoluteString
+                let digest = SHA256.hash(data: Data(inputURL.absoluteString.utf8))
+                meta["id"] = "source-" + digest.prefix(12).map { String(format: "%02x", $0) }.joined()
+            }
+            if !provenance.authors.isEmpty { meta["authors"] = provenance.authors }
+            if let license = provenance.licenseURL { meta["license"] = license.absoluteString }
+            if let date = provenance.publicationDate { meta["date"] = date }
+            let kind = provenance.kind == .pmc ? "europepmc" : provenance.kind.rawValue
+            meta["source"] = ["kind": kind, "name": provenance.identifier ?? provenance.pageURL.host ?? kind]
+        }
+        page.payload["meta"] = meta
+        page.payload["mobileImport"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(self))
     }
 }

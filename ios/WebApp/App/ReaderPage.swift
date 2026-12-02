@@ -40,7 +40,8 @@ struct ReaderPage {
         data["app"] = false
         data["katex"] = templatePage.payload["katex"]
         data["mermaid"] = templatePage.payload["mermaid"]
-        data["langs"] = data["langs"] ?? templatePage.payload["langs"]
+        let languageNames = templatePage.payload["langs"] as? [String: String] ?? [:]
+        data["langs"] = languageNames.merging(data["langs"] as? [String: String] ?? [:]) { _, incoming in incoming }
         // A saved page may include executable PDF.js bytes. Native PDFKit handles originals.
         data["pdf"] = nil
         data["pdfjs"] = nil
@@ -55,8 +56,30 @@ struct ReaderPage {
         let paperInit = "  const D = JSON.parse(document.getElementById('paper-data').textContent);"
         guard let paperInitRange = html.range(of: paperInit, options: .backwards) else { throw ReaderError.resources }
         html.replaceSubrange(paperInitRange, with: sanitizer + "\n  const D = sanitizePaper(JSON.parse(document.getElementById('paper-data').textContent));")
+        try Self.replace("u.lad.ev.filter((s) => s < z.sents.length)",
+                         with: "(z.ev || u.lad.ev).filter((s) => s < z.sents.length)", in: &html)
         if let mobileScript {
-            let hook = "  window.__reader = { setLevel,"
+            try Self.replace("  if (!D.app && AVAIL.length < 2) document.querySelector('.langpick').remove();",
+                             with: "", in: &html)
+            try Self.replace("    const was = popNote && popNote.id === n.id",
+                             with: "    if (mobileEditNote(n)) return;\n    const was = popNote && popNote.id === n.id", in: &html)
+            try Self.replace("    if (!D.app) {   // a page made to share",
+                             with: "    if (!D.app && !window.textfoldSend) {   // a page made to share", in: &html)
+            let request = "answered = await post('/api/ask',"
+            try Self.replace(request,
+                with: "answered = await mobileAsk(note, q, done, qlang, mine); if (!answered) answered = await post('/api/ask',",
+                in: &html)
+            try Self.replace("    notes = notes.filter((x) => x.id !== answered.id).concat([answered]);",
+                             with: "    if (mine.ctl.signal.aborted) return;\n    await saveNote(answered);\n    await window.textfoldSave(NOTES_KEY, JSON.stringify(notes)).catch(() => {});",
+                             in: &html)
+            try Self.replace("    post('/api/ask/stop', { req: a.req }).catch(() => {});",
+                             with: "    window.textfoldSend('cancelAsk', a.req).catch(() => {});", in: &html)
+            try Self.replace("    selbar.hidden = false;",
+                             with: "    mobileSelection(anchors);\n    selbar.hidden = false;", in: &html)
+            try Self.replace("    go(unitBox(uid), from);",
+                             with: "    mobileSource(uid);\n    go(unitBox(uid), from);", in: &html)
+            try Self.replace("        (last && x.next", with: "        mobileCitations(x) + (last && x.next", in: &html)
+            let hook = "  loadNotes();\n  try { if (PDF_OK"
             guard let insertion = html.range(of: hook, options: .backwards) else { throw ReaderError.resources }
             html.insert(contentsOf: mobileScript, at: insertion.lowerBound)
             let oldNoteLink = #"return `${base}#n=${n.id}`;"#
@@ -112,6 +135,11 @@ struct ReaderPage {
             .replacingOccurrences(of: "\"", with: "&quot;")
     }
 
+    private static func replace(_ text: String, with replacement: String, in html: inout String) throws {
+        guard let range = html.range(of: text, options: .backwards) else { throw ReaderError.resources }
+        html.replaceSubrange(range, with: replacement)
+    }
+
     private static func match(_ pattern: NSRegularExpression, in html: String) -> Range<String.Index>? {
         guard let match = pattern.firstMatch(in: html, range: NSRange(html.startIndex..., in: html)) else { return nil }
         return Range(match.range(at: 1), in: html)
@@ -126,6 +154,8 @@ enum ReaderError: LocalizedError {
     case missingDocument
     case invalidLink
     case invalidExport
+    case sourceLanguage
+    case importBusy
 
     var errorDescription: String? {
         switch self {
@@ -135,6 +165,8 @@ enum ReaderError: LocalizedError {
         case .emptyText: "No readable text was found. For a scanned PDF, convert it on your computer and import the TextFold export."
         case .missingDocument: "This document is unavailable in your library. Import it or restore it from Recently Deleted."
         case .invalidLink: "This TextFold link is invalid. Copy it again from the reader."
+        case .sourceLanguage: "Enter a language other than the original document language."
+        case .importBusy: "Wait for the current import to finish, then try again."
         case .invalidExport: "The reader could not create the file. Try opening the document again."
         }
     }

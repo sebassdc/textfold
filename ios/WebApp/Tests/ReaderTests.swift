@@ -27,6 +27,36 @@ final class ReaderTests: XCTestCase {
     }
 
     @MainActor
+    func testZoteroFileCallbackUsesAttachmentNameAndInvalidLinksLeaveLibraryIntact() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let model = LibraryModel()
+        model.start(rootURL: root.appendingPathComponent("library"))
+        let store = try XCTUnwrap(model.library)
+        let before = Set(model.entries.map(\.id))
+        do {
+            _ = try await model.importText("not a source reference", isLink: true)
+            XCTFail("An invalid reference should fail before importing")
+        } catch {
+            XCTAssertEqual(Set(model.entries.map(\.id)), before)
+            XCTAssertFalse(model.isImporting)
+        }
+
+        let attachment = root.appendingPathComponent("attachment-download")
+        let bytes = Data("# Field notes\n\nA rain gauge records readings each morning.".utf8)
+        try bytes.write(to: attachment)
+        let entry = try await model.importZotero(.file(url: attachment, fileName: "Field notes.md", reference: nil))
+        let html = try String(contentsOf: store.documentURL(for: entry.id), encoding: .utf8)
+        let page = try ReaderPage(html: html)
+        let units = try XCTUnwrap(page.payload["units"] as? [String: Any])
+        XCTAssertFalse(units.isEmpty)
+        XCTAssertEqual(entry.title, "Field notes")
+        let retained = ReaderStorage.directory(root: store.rootURL, id: entry.id).appendingPathComponent("original/Field notes.md")
+        XCTAssertEqual(try Data(contentsOf: retained), bytes)
+    }
+
+    @MainActor
     func testStandaloneExportIncludesWorkingOfflineAssets() async throws {
         let assets = try ReaderResources()
         let original = try ReaderPage(html: assets.template)
