@@ -37,7 +37,7 @@ struct NativeReaderHost: View {
 
 struct NativeReader: View {
     private enum Sheet: String, Identifiable {
-        case outline, search, original, intelligence, appearance
+        case outline, search, intelligence, appearance
         var id: String { rawValue }
     }
 
@@ -119,7 +119,9 @@ struct NativeReader: View {
     }
 
     var body: some View {
-        DuoReaderLayout(selection: $pane, preference: preference) {
+        DuoReaderLayout(selection: Binding(get: { pane }, set: { selection in
+            if selection == .evidence { showEvidence() } else { pane = selection }
+        }), preference: preference) {
             reader
         } evidence: {
             companion
@@ -591,11 +593,11 @@ struct NativeReader: View {
         Menu {
             Button("Sections", systemImage: "list.bullet.indent") { sheet = .outline }
             Button("Find in document", systemImage: "magnifyingglass") { sheet = .search }
-            Button("Evidence", systemImage: "text.quote") { showEvidence() }
-            Button("Original", systemImage: "doc") { sheet = .original }
-            Button("Annotations", systemImage: "note.text") { pane = .notes }
+            Button("Original", systemImage: "doc") {
+                originalTab = true
+                pane = .evidence
+            }
             Button("Import annotations", systemImage: "square.and.arrow.down") { importingNotes = true }
-            Button("Reader", systemImage: "book") { pane = .reader }
             if !languages.isEmpty {
                 Picker("Reading language", selection: Binding(get: { language }, set: { reading.language = $0 })) {
                     ForEach([document.sourceLanguage] + languages, id: \.self) { code in
@@ -603,16 +605,16 @@ struct NativeReader: View {
                     }
                 }
             }
-            Button("Fold, Translate, or Ask", systemImage: "sparkles") { showIntelligence() }
+            Button("Fold, translate, or ask about this passage", systemImage: "sparkles") { showIntelligence() }
             Button("Fold or translate entire document", systemImage: "doc.text") {
                 showIntelligence(wholeDocument: true)
             }
             Menu("Export", systemImage: "square.and.arrow.up") {
-                Button("TextFold document JSON") { export(.rich) }
+                Button("Document and annotations (JSON)") { export(.rich) }
                 Button("Notes JSON") { export(.notes) }
                 Button("Notes for Obsidian") { export(.obsidian) }
                 if opened.original != nil { Button("Original file") { export(.original) } }
-                if opened.entry.bundleID != nil { Button("Desktop annotation edits") { export(.desktop) } }
+                if opened.entry.bundleID != nil { Button("Annotation edits for desktop") { export(.desktop) } }
             }
         } label: { Label("Reader actions", systemImage: "ellipsis.circle") }
     }
@@ -714,7 +716,7 @@ struct NativeReader: View {
                 .accessibilityLabel("Text size")
                 .accessibilityValue(reading.scale.formatted(.percent.precision(.fractionLength(0))))
                 Button("Reset text size") { reading.scale = 1 }
-                Picker("Margins", selection: $readerMargins) {
+                Picker("Page margins", selection: $readerMargins) {
                     ForEach(NativeReaderSpacing.allCases, id: \.self) { Text($0.label).tag($0) }
                 }
                 Picker("Line spacing", selection: $readerLineSpacing) {
@@ -756,8 +758,6 @@ struct NativeReader: View {
             }
             .searchable(text: $search, prompt: "Find a word or phrase")
             .navigationTitle("Find")
-        case .original:
-            original.navigationTitle("Original")
         case .intelligence:
             if let engine {
                 VStack(spacing: 0) {

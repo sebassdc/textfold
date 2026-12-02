@@ -103,8 +103,6 @@ struct NativeLibraryView: View {
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
-                        Button("Connect desktop", systemImage: "qrcode.viewfinder") { sheet = .desktop }
-                        if desktop.paired { Button("Sync now") { Task { await syncDesktop() } }.disabled(desktop.busy) }
                         Button("Import files or transfer folder", systemImage: "folder") { importing = true }
                         Button("Import link or identifier", systemImage: "link") { sheet = .link }
                         Button("Import from Zotero", systemImage: "books.vertical") { sheet = .zotero }
@@ -159,6 +157,14 @@ struct NativeLibraryView: View {
                         Picker("Reader layout", selection: $preference) {
                             Text("Automatic").tag(DuoReaderPreference.adaptive.rawValue)
                             Text("Single panel").tag(DuoReaderPreference.singlePane.rawValue)
+                        }
+                        Section("Desktop sync") {
+                            if desktop.paired {
+                                Button("Sync now") { Task { await syncDesktop() } }
+                                    .disabled(desktop.busy)
+                            }
+                            Button(desktop.paired ? "Pair another desktop" : "Connect desktop") { self.sheet = .desktop }
+                                .disabled(desktop.busy)
                         }
                         NavigationLink("AI settings") {
                             ModelSettingsView(settings: settings, keychain: keychain).navigationTitle("AI")
