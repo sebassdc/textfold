@@ -1,11 +1,92 @@
 import CryptoKit
+import SwiftUI
 import XCTest
 import UIKit
 @testable import TextFoldNative
 import TextFoldAnnotations
 import TextFoldIntelligence
+import TextFoldNativeBlocks
 
 final class NativeReaderTests: XCTestCase {
+    @MainActor
+    func testNativeHighlightDrawsTextAndInlineMath() throws {
+        let document = try TextFoldNativeDocument(data: richFixture())
+        let block = try XCTUnwrap(document.blocks.first { $0.unitID == "p-a58ec398" })
+        let unitID = try XCTUnwrap(block.unitID)
+        let tokens = try XCTUnwrap(fixture().units[unitID]).toks
+        let math = try XCTUnwrap(tokens.firstIndex { $0.x != nil || $0.a != nil })
+        let style = TextFoldHighlight(tone: .source, shade: 2)
+
+        func yellowPixels(_ highlights: [(range: ClosedRange<Int>, style: TextFoldHighlight)]) throws -> Int {
+            let view = TextFoldNativeBlockView(block: block, document: document, highlights: highlights)
+                .foregroundStyle(.black)
+                .background(.white)
+                .environment(\.colorScheme, .light)
+            let image = try XCTUnwrap(ImageRenderer(content: view).cgImage)
+            var pixels = [UInt8](repeating: 0, count: image.width * image.height * 4)
+            return try pixels.withUnsafeMutableBytes { bytes in
+                let context = try XCTUnwrap(CGContext(
+                    data: bytes.baseAddress, width: image.width, height: image.height, bitsPerComponent: 8,
+                    bytesPerRow: image.width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                ))
+                context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+                return stride(from: 0, to: bytes.count, by: 4).count { i in
+                    Int(bytes[i]) - Int(bytes[i + 2]) > 60 && bytes[i + 1] > 160
+                }
+            }
+        }
+
+        XCTAssertEqual(try yellowPixels([]), 0)
+        XCTAssertGreaterThan(try yellowPixels([(0...0, style)]), 0)
+        XCTAssertGreaterThan(try yellowPixels([(math...math, style)]), 0)
+    }
+
+    func testNativeHighlightResolvesLocalizedQuotesAndRepeats() throws {
+        let payload = """
+        {
+          "meta":{"id":"sample","title":"Sample","lang":"en"},
+          "units":{"p":{"id":"p","toks":[{"t":"source"}],"sents":[[0,1]],"lad":{"ev":[1]},
+            "tr":{"es":{"toks":[{"t":"un","s":1},{"t":"eco"},{"t":".","s":1},{"t":"dos","s":1},{"t":"eco"}],
+              "sents":[[0,3],[3,5]],"lad":{"brief":[{"t":"eco","s":1,"f":"ltx_font_italic"},{"x":"v"}],"tn":1}}}}},
+          "chunks":[],"blocks":[{"k":"u","u":"p"}],"atoms":{}
+        }
+        """
+        let document = try NativeDocument(bytes: Data(payload.utf8))
+        let unit = try XCTUnwrap(document.units["p"])
+        func match(_ note: Annotation, _ level: ReadingLevel, _ language: String = "es") -> ClosedRange<Int>? {
+            document.highlightTokens(note, in: unit, at: level, language: language,
+                                     visible: document.tokens(unit, at: level, language: language))
+        }
+        func source(_ quote: NoteQuote, tokens: ClosedRange<Int>? = nil, level: Int = 4) -> Annotation {
+            Annotation(kind: .highlight, anchor: NoteAnchor(unit: "p", language: "es", level: level,
+                                                            tokens: tokens, quote: quote))
+        }
+        let second = source(NoteQuote(exact: "eco", prefix: "dos "), tokens: 1...1)
+        XCTAssertEqual(match(second, .full), 4...4)
+        XCTAssertEqual(match(second, .brief), 1...1)
+        XCTAssertNil(match(second, .full, "en"))
+        XCTAssertNil(match(source(NoteQuote(exact: "eco"), level: 3), .brief))
+        XCTAssertEqual(match(source(NoteQuote(exact: "eco"), tokens: 1...1), .full), 1...1)
+        XCTAssertNil(match(source(NoteQuote(exact: "eco"), tokens: 1...1), .brief))
+
+        var key = Annotation(kind: .highlight, anchor: NoteAnchor(unit: "p", language: "es", level: 2,
+            quote: NoteQuote(exact: "source"), shown: NoteShown(words: 0...1, exact: "eco $v$")))
+        key.shade = 3
+        XCTAssertEqual(match(key, .key), 0...1)
+        XCTAssertNil(match(key, .takeaway))
+        XCTAssertNil(match(key, .full))
+        XCTAssertEqual(key.passageHighlight?.tone, .key)
+        XCTAssertEqual(key.passageHighlight?.shade, 3)
+
+        let generated = Annotation(kind: .note, anchor: NoteAnchor(unit: "p", language: "es", level: 1,
+            quote: NoteQuote(exact: "eco", prefix: "dos ")))
+        XCTAssertEqual(generated.generatedHighlight(in: "un eco dos eco", level: .takeaway, language: "es", unitID: "p"),
+                       NSRange(location: 11, length: 3))
+        XCTAssertNil(generated.generatedHighlight(in: "un eco dos eco", level: .key, language: "es", unitID: "p"))
+        XCTAssertEqual(generated.passageHighlight?.tone, .takeaway)
+    }
+
     func testBundledRichExampleUsesStableUnitsAtAllFiveLevels() throws {
         let example = try fixture()
         XCTAssertEqual(example.meta.title, "Reading the River")

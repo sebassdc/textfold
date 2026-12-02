@@ -105,13 +105,17 @@ struct MathDrawing {
         commands.map { $0.translated(x: x, y: y) }
     }
 
-    func image(scale: CGFloat, lightInk: Bool) -> CGImage? {
+    func image(scale: CGFloat, lightInk: Bool, fill: CGColor? = nil) -> CGImage? {
         let pixelsWide = ceil((width + 2) * scale)
         let pixelsHigh = ceil((ascent + descent + 2) * scale)
         guard pixelsWide > 0, pixelsWide <= 4096, pixelsHigh > 0, pixelsHigh <= 4096,
               let context = CGContext(data: nil, width: Int(pixelsWide), height: Int(pixelsHigh),
                                       bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
                                       bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        if let fill {
+            context.setFillColor(fill)
+            context.fill(CGRect(x: 0, y: 0, width: pixelsWide, height: pixelsHigh))
+        }
         context.scaleBy(x: scale, y: scale)
         context.translateBy(x: 1, y: descent + 1)
         context.textMatrix = .identity

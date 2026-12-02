@@ -1,6 +1,7 @@
 import Foundation
 import TextFoldAnnotations
 import TextFoldIntelligence
+import TextFoldNativeBlocks
 
 enum ReadingLevel: Int, Codable, CaseIterable, Identifiable {
     case topic, takeaway, key, brief, full
@@ -326,5 +327,122 @@ struct NativeReaderLink: Equatable {
         self.paper = paper
         note = value("n")
         unit = value("u")
+    }
+}
+
+extension NativeDocument {
+    func highlightTokens(
+        _ note: Annotation, in unit: Unit, at level: ReadingLevel, language: String,
+        visible: [Token]
+    ) -> ClosedRange<Int>? {
+        let anchor = note.anchor
+        let layer = unit.tr?[language]
+        let written = level == .key || level == .takeaway
+        let translated = written && (layer?.lad ?? unit.lad)?.brief != nil
+            ? layer?.lad?.brief != nil : layer?.toks != nil
+        let visibleLanguage = translated ? language : sourceLanguage
+        guard note.passageHighlight != nil, anchor.unit == unit.id, anchor.lost == nil, anchor.equation == nil,
+              (anchor.language ?? sourceLanguage) == visibleLanguage else { return nil }
+
+        if let shown = anchor.shown {
+            guard written, anchor.level == ReadingLevel.key.rawValue || anchor.level == ReadingLevel.takeaway.rawValue else {
+                return nil
+            }
+            let key = tokens(unit, at: .key, language: language)
+            guard let span = tokenMatch(NoteQuote(exact: shown.exact), in: key, preferred: shown.words),
+                  visible.indices.contains(span.upperBound) else { return nil }
+            return span
+        }
+
+        guard level == .full || level == .brief else { return nil }
+        let source = layer?.toks ?? unit.toks
+        let sentences = unit.ranges(in: source, from: layer?.sents ?? unit.sents)
+        if let span = tokenMatch(anchor.quote, in: source, preferred: anchor.tokens) {
+            guard level == .brief, !sentences.isEmpty else { return span }
+            let indices = evidence(unit).sorted().filter(sentences.indices.contains).flatMap { sentences[$0] }
+            let starts = indices.indices.filter { start in
+                indices[start] == span.lowerBound && indices[start...].starts(with: span)
+            }
+            guard starts.count == 1, let start = starts.first else { return nil }
+            return start...(start + span.count - 1)
+        }
+        // Native Brief selections may join several nonadjacent source sentences.
+        guard level == .brief, anchor.level == level.rawValue, anchor.tokens == nil,
+              !text(source).contains(anchor.quote.exact) else { return nil }
+        return tokenMatch(anchor.quote, in: visible, preferred: nil)
+    }
+
+    private func tokenMatch(_ quote: NoteQuote, in tokens: [Token], preferred: ClosedRange<Int>?) -> ClosedRange<Int>? {
+        var passage = ""
+        var starts: [Int: Int] = [:]
+        var ends: [Int: Int] = [:]
+        var offset = 0
+        for (index, token) in tokens.enumerated() {
+            let word = tokenText(token)
+            if !word.isEmpty { starts[offset] = index }
+            passage += word
+            offset += word.utf16.count
+            if !word.isEmpty { ends[offset] = index }
+            if token.spaceAfter, index < tokens.count - 1 {
+                passage += " "
+                offset += 1
+            }
+        }
+        let preferredRange: NSRange? = preferred.flatMap { span in
+            guard tokens.indices.contains(span.lowerBound), tokens.indices.contains(span.upperBound),
+                  let start = starts.first(where: { $0.value == span.lowerBound })?.key,
+                  let end = ends.first(where: { $0.value == span.upperBound })?.key else { return nil }
+            return NSRange(location: start, length: end - start)
+        }
+        guard let match = quote.exactRange(in: passage, preferred: preferredRange, accepting: {
+            starts[$0.location] != nil && ends[NSMaxRange($0)] != nil
+        }), let start = starts[match.location], let end = ends[NSMaxRange(match)], start <= end else { return nil }
+        return start...end
+    }
+}
+
+extension NoteQuote {
+    func exactRange(
+        in passage: String, preferred: NSRange? = nil, accepting: (NSRange) -> Bool = { _ in true }
+    ) -> NSRange? {
+        guard !exact.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        let text = passage as NSString
+        var matches: [NSRange] = []
+        var position = 0
+        while position < text.length {
+            let match = text.range(of: exact, options: .literal,
+                                   range: NSRange(location: position, length: text.length - position))
+            guard match.location != NSNotFound else { break }
+            if accepting(match) { matches.append(match) }
+            position = match.location + 1
+        }
+        if matches.count == 1 { return matches.first }
+        let hasContext = !prefix.isEmpty || !suffix.isEmpty
+        let contextual = matches.filter {
+            text.substring(to: $0.location).hasSuffix(prefix)
+                && text.substring(from: NSMaxRange($0)).hasPrefix(suffix)
+        }
+        if hasContext, contextual.count == 1 { return contextual.first }
+        return preferred.flatMap { contextual.contains($0) ? $0 : nil }
+    }
+}
+
+extension Annotation {
+    var passageHighlight: TextFoldHighlight? {
+        guard kind != .ask else { return nil }
+        let tone: TextFoldHighlight.Tone
+        switch (anchor.level, anchor.shown != nil || anchor.tokens == nil) {
+        case (ReadingLevel.key.rawValue, true): tone = .key
+        case (ReadingLevel.takeaway.rawValue, true): tone = .takeaway
+        default: tone = .source
+        }
+        return TextFoldHighlight(tone: tone, shade: shade)
+    }
+
+    func generatedHighlight(in text: String, level: ReadingLevel, language: String, unitID: String) -> NSRange? {
+        guard passageHighlight != nil, anchor.lost == nil, anchor.equation == nil,
+              anchor.unit == unitID, anchor.language == language, anchor.level == level.rawValue else { return nil }
+        let quote = anchor.shown.map { NoteQuote(exact: $0.exact) } ?? anchor.quote
+        return quote.exactRange(in: text)
     }
 }

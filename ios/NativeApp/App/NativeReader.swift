@@ -306,25 +306,59 @@ struct NativeReader: View {
         }
     }
 
-    @ViewBuilder
     private func unitText(_ unit: NativeDocument.Unit, block: TextFoldNativeDocument.Block?, level: ReadingLevel) -> some View {
-        if let override = generatedText(unit, at: level) {
-            Text(override)
-                .font(.system(size: baseSize * reading.scale, design: .serif))
-                .textSelection(.enabled)
-        } else if let block {
-            let tokens = document.tokens(unit, at: level, language: language).map {
-                TextFoldNativeDocument.Token(text: $0.t, atomID: $0.a, tex: $0.x, font: $0.f, spaceAfter: $0.spaceAfter)
-            }
-            TextFoldNativeBlockView(block: block, document: opened.richBlocks, tokens: tokens, asset: localAsset, onNavigate: jump)
-                .font(.system(size: baseSize * reading.scale, design: .serif))
-                .lineSpacing(5)
-                .textSelection(.enabled)
-        } else {
-            Text(document.text(document.tokens(unit, at: level, language: language)))
-                .font(.system(size: baseSize * reading.scale, design: .serif))
-                .textSelection(.enabled)
+        let notes = annotationsByAnchor[unit.id] ?? []
+        let visible = document.tokens(unit, at: level, language: language)
+        let highlights = notes.compactMap { note -> (range: ClosedRange<Int>, style: TextFoldHighlight)? in
+            guard let span = document.highlightTokens(note, in: unit, at: level, language: language, visible: visible),
+                  let style = note.passageHighlight else { return nil }
+            return (span, style)
         }
+        func attributed(_ passage: String, marks: [(NSRange, TextFoldHighlight)]) -> AttributedString {
+            var value = AttributedString(passage)
+            for (span, style) in marks {
+                guard let textRange = Range(span, in: passage),
+                      let range = Range(textRange, in: value) else { continue }
+                value[range].backgroundColor = Color(uiColor: UIColor { traits in
+                    UIColor(cgColor: style.fill(dark: traits.userInterfaceStyle == .dark))
+                })
+            }
+            return value
+        }
+        return Group {
+            if let override = generatedText(unit, at: level) {
+                let marks = notes.compactMap { note -> (NSRange, TextFoldHighlight)? in
+                    guard let span = note.generatedHighlight(in: override, level: level, language: language, unitID: unit.id),
+                          let style = note.passageHighlight else { return nil }
+                    return (span, style)
+                }
+                Text(attributed(override, marks: marks))
+            } else if let block {
+                let tokens = visible.map {
+                    TextFoldNativeDocument.Token(text: $0.t, atomID: $0.a, tex: $0.x, font: $0.f, spaceAfter: $0.spaceAfter)
+                }
+                TextFoldNativeBlockView(block: block, document: opened.richBlocks, tokens: tokens,
+                                        highlights: highlights, asset: localAsset, onNavigate: jump)
+                    .lineSpacing(5)
+            } else {
+                let words = visible.map { document.tokenText($0) + ($0.spaceAfter ? " " : "") }
+                let raw = words.joined()
+                let passage = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+                let leading = raw.prefix(while: \.isWhitespace).utf16.count
+                let marks = highlights.compactMap { mark -> (NSRange, TextFoldHighlight)? in
+                    let offset = words[..<mark.range.lowerBound].reduce(0) { $0 + $1.utf16.count } - leading
+                    let last = document.tokenText(visible[mark.range.upperBound])
+                    let length = words[mark.range.lowerBound..<mark.range.upperBound].reduce(last.utf16.count) { $0 + $1.utf16.count }
+                    let start = max(0, offset)
+                    let end = min(offset + length, passage.utf16.count)
+                    guard start < end else { return nil }
+                    return (NSRange(location: start, length: end - start), mark.style)
+                }
+                Text(attributed(passage, marks: marks))
+            }
+        }
+        .font(.system(size: baseSize * reading.scale, design: .serif))
+        .textSelection(.enabled)
     }
 
     @ViewBuilder private var unitActions: some View {
@@ -669,6 +703,12 @@ struct NativeReader: View {
     private func annotationMarks(at row: String) -> some View {
         ForEach(annotationsByAnchor[row] ?? []) { note in
             let description = Self.annotationDescription(note)
+            let selected = activeNoteID == note.id
+            let tint = note.passageHighlight.map { style in
+                Color(uiColor: UIColor { traits in
+                    UIColor(cgColor: style.fill(dark: traits.userInterfaceStyle == .dark))
+                }).opacity(selected ? 0.55 : 0.28)
+            } ?? Color.accentColor.opacity(selected ? 0.23 : 0.10)
             Button {
                 openNote(note)
                 if note.kind != .ask { editingNote = note }
@@ -678,7 +718,7 @@ struct NativeReader: View {
                     .lineLimit(1)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 6)
-                    .background(Color.accentColor.opacity(activeNoteID == note.id ? 0.23 : 0.10),
+                    .background(tint,
                                 in: RoundedRectangle(cornerRadius: 6))
             }
             .buttonStyle(.borderless)

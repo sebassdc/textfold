@@ -37,17 +37,19 @@ public struct TextFoldNativeBlockView: View {
     private let block: TextFoldNativeDocument.Block
     private let document: TextFoldNativeDocument
     private let tokens: [TextFoldNativeDocument.Token]?
+    private let highlights: [(range: ClosedRange<Int>, style: TextFoldHighlight)]
     private let asset: (String) -> Data?
     private let onNavigate: (String) -> Void
 
     public init(
         block: TextFoldNativeDocument.Block, document: TextFoldNativeDocument,
-        tokens: [TextFoldNativeDocument.Token]? = nil,
+        tokens: [TextFoldNativeDocument.Token]? = nil, highlights: [(range: ClosedRange<Int>, style: TextFoldHighlight)] = [],
         asset: @escaping (String) -> Data? = { _ in nil }, onNavigate: @escaping (String) -> Void = { _ in }
     ) {
         self.block = block
         self.document = document
         self.tokens = tokens
+        self.highlights = highlights
         self.asset = asset
         self.onNavigate = onNavigate
     }
@@ -85,7 +87,7 @@ public struct TextFoldNativeBlockView: View {
                 let marker = Markup.parse(unit.marker ?? "").map(\.text).joined()
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     if !marker.isEmpty { Text(verbatim: marker).foregroundStyle(.secondary) }
-                    NativeInlineText(runs: document.inline(tokens: tokens ?? unit.toks, unit: unitID))
+                    NativeInlineText(runs: document.inline(tokens: tokens ?? unit.toks, unit: unitID, highlights: highlights))
                 }
                 .padding(.leading, CGFloat(min(8, max(0, unit.depth ?? 0))) * 12)
             }
@@ -182,16 +184,19 @@ struct NativeInlineText: View {
         var pending = ""
         var style: InlineRun.Style = []
         var url: URL?
+        var highlight: TextFoldHighlight?
         func flush() {
             guard !pending.isEmpty else { return }
-            text = Text("\(text)\(styled(InlineRun(value: .text(pending), style: style, url: url)))")
+            let run = InlineRun(value: .text(pending), style: style, url: url, highlight: highlight)
+            text = Text("\(text)\(styled(run))")
             pending.removeAll(keepingCapacity: true)
         }
         for run in runs {
             if case .text(let value) = run.value {
-                if style != run.style || url != run.url { flush() }
+                if style != run.style || url != run.url || highlight != run.highlight { flush() }
                 style = run.style
                 url = run.url
+                highlight = run.highlight
                 pending += value
             } else {
                 flush()
@@ -204,18 +209,21 @@ struct NativeInlineText: View {
 
     private func styled(_ run: InlineRun) -> Text {
         var text: Text
+        let fill = run.highlight?.fill(dark: colorScheme == .dark)
         switch run.value {
         case .text(let value):
             var attributed = AttributedString(value)
             attributed.link = run.url
+            attributed.backgroundColor = fill.map { Color(cgColor: $0) }
             text = Text(attributed)
         case .math(let formula):
             if let url = run.url {
                 var attributed = AttributedString(formula.source)
                 attributed.link = url
+                attributed.backgroundColor = fill.map { Color(cgColor: $0) }
                 text = Text(attributed)
             } else {
-                text = drawing(formula)
+                text = drawing(formula, fill: fill)
             }
         }
         if run.style.contains(.bold) { text = text.bold() }
@@ -228,16 +236,18 @@ struct NativeInlineText: View {
         return text
     }
 
-    private func drawing(_ formula: MathFormula) -> Text {
+    private func drawing(_ formula: MathFormula, fill: CGColor?) -> Text {
         if let expression = formula.expression {
             let drawing = MathDrawing(expression, size: mathSize * (displayMath ? 1.3 : 1))
-            if let image = drawing.image(scale: displayScale, lightInk: colorScheme == .dark) {
+            if let image = drawing.image(scale: displayScale, lightInk: colorScheme == .dark, fill: fill) {
                 let label = Text(verbatim: expression.spoken)
                 return Text(Image(image, scale: displayScale, label: label))
                     .baselineOffset(-drawing.descent - 1)
             }
         }
-        return Text(verbatim: formula.source).font(.system(.body, design: .monospaced))
+        var fallback = AttributedString(formula.source)
+        fallback.backgroundColor = fill.map { Color(cgColor: $0) }
+        return Text(fallback).font(.system(.body, design: .monospaced))
     }
 }
 

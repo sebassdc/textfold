@@ -1,4 +1,37 @@
+import CoreGraphics
 import Foundation
+
+public struct TextFoldHighlight: Equatable {
+    public enum Tone { case source, key, takeaway }
+
+    public let tone: Tone
+    public let shade: Int
+
+    public init(tone: Tone, shade: Int) {
+        self.tone = tone
+        self.shade = (1...3).contains(shade) ? shade : 2
+    }
+
+    public func fill(dark: Bool) -> CGColor {
+        // reader.css defaults, with the light and deep shades precomputed in Oklab.
+        let shades: [UInt32]
+        let opacity: CGFloat
+        switch tone {
+        case .source:
+            shades = dark ? [0x4A3E20, 0x8A7024, 0xA78930] : [0xFCEEC3, 0xFFE07A, 0xF3CD5F]
+            opacity = 0.78
+        case .key:
+            shades = dark ? [0x2E2B4B, 0x4A3F94, 0x695FB0] : [0xE8E4FB, 0xD3CAFF, 0xAFA8F9]
+            opacity = 0.85
+        case .takeaway:
+            shades = dark ? [0x24343E, 0x2B5675, 0x447499] : [0xE3EFF7, 0xC6E2F7, 0x9AC3E7]
+            opacity = 0.90
+        }
+        let rgb = shades[shade - 1]
+        return CGColor(red: CGFloat(rgb >> 16) / 255, green: CGFloat((rgb >> 8) & 255) / 255,
+                       blue: CGFloat(rgb & 255) / 255, alpha: opacity)
+    }
+}
 
 struct InlineRun {
     enum Value {
@@ -21,6 +54,7 @@ struct InlineRun {
     var value: Value
     var style: Style = []
     var url: URL?
+    var highlight: TextFoldHighlight?
 
     var text: String {
         switch value {
@@ -163,9 +197,18 @@ extension TextFoldNativeDocument {
         }
     }
 
-    func inline(tokens: [Token], unit: String) -> [InlineRun] {
+    func inline(tokens: [Token], unit: String, highlights: [(range: ClosedRange<Int>, style: TextFoldHighlight)] = []) -> [InlineRun] {
+        var markedTokens: [Int: TextFoldHighlight] = [:]
+        var markedSpaces: [Int: TextFoldHighlight] = [:]
+        for (range, style) in highlights where tokens.indices.contains(range.lowerBound) && tokens.indices.contains(range.upperBound) {
+            for index in range {
+                markedTokens[index] = style
+                if index < range.upperBound { markedSpaces[index] = style }
+            }
+        }
         var runs: [InlineRun] = []
         for (index, token) in tokens.enumerated() {
+            let start = runs.count
             var style: InlineRun.Style = []
             let fonts = token.f?.split(separator: " ") ?? []
             if fonts.contains("ltx_font_bold") { style.insert(.bold) }
@@ -196,7 +239,13 @@ extension TextFoldNativeDocument {
             } else if let text = token.t {
                 runs.append(InlineRun(value: .text(text), style: style))
             }
-            if token.spaced, index < tokens.count - 1 { runs.append(InlineRun(value: .text(" "))) }
+            if let highlight = markedTokens[index] {
+                for position in start..<runs.count { runs[position].highlight = highlight }
+            }
+            if token.spaced, index < tokens.count - 1 {
+                let highlight = markedSpaces[index]
+                runs.append(InlineRun(value: .text(" "), highlight: highlight))
+            }
         }
         return runs
     }
