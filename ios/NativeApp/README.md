@@ -1,0 +1,26 @@
+# TextFold Native
+
+Open [TextFoldNative.xcodeproj](TextFoldNative.xcodeproj), select the **TextFoldNative** scheme and build for iOS 27 or later. The bundle identifier is `app.textfold.native`. Select a signing team in Xcode for a physical iPhone. The web edition can stay installed alongside it.
+
+From the repository root, regenerate the project and run the app-hosted tests with:
+
+```sh
+xcodegen generate --spec ios/NativeApp/project.yml --project ios/NativeApp
+xcodebuild -project ios/NativeApp/TextFoldNative.xcodeproj -scheme TextFoldNative \
+  -destination 'platform=iOS Simulator,name=iPhone 17,OS=27.2' \
+  -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test
+```
+
+The bundled example opens from the library. It uses the same assembled JSON reader as imports. The two JSON resources and the original Markdown come from [the example generator](../../tools/ios-reader-assets/README.md). A regular Xcode build consumes these checked-in resources directly.
+
+## Reader and library
+
+- Use **Import** for Files, an expanded desktop transfer folder, a public link or Zotero. The library keeps each imported revision and its notes in the native app’s sandbox. Open the original from the reader menu. A PDF with location data follows the selected passage.
+- Use the level bar or pinch to move among Topic, Takeaway, Key, Brief and Full. Tap a passage or choose a search result to move the selection. The app saves the unit, level, text size and reading language per document.
+- Open Evidence to select and quote a source sentence. Annotations can be created from a passage or a selected sentence, edited later, and reopened from their anchors. The panel menu makes the reader, evidence and annotations reachable on compact and folded layouts. The original can also open as a sheet.
+- The reader menu exports the assembled JSON, portable notes, Obsidian Markdown, original file and, for a desktop transfer, revision-checked annotation edits. Open **Import annotations** in that menu to merge a notes JSON file into the current document.
+- Local folds work offline. Translation and Ask use the Apple Intelligence or HTTPS provider selected in **Settings → AI settings**. The app saves generated layers and Ask threads on the device. The provider starts off.
+
+## Current limits
+
+Pinch moves between discrete reading levels. Arbitrary text selection can be copied, while new annotations attach to a passage or a source sentence. Word-by-word zoom animation and inline annotation marks are pending. Generation and translation run on the selected passage. Notes and document JSON are portable, and desktop transfer folders carry originals and their existing assets. Rich JSON export does not package external attachments or newly generated layers. Zotero and link import require network access. Live provider, authenticated source, physical install, VoiceOver and Duo posture behavior need separate verification.

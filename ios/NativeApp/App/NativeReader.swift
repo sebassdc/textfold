@@ -1,0 +1,707 @@
+import SwiftUI
+import TextFoldAnnotations
+import TextFoldDuoLayout
+import TextFoldIntelligence
+import TextFoldNativeBlocks
+import UniformTypeIdentifiers
+
+struct NativeReaderHost: View {
+    let library: NativeLibrary
+    let entry: NativeEntry
+    let settings: ModelSettings
+    let keychain: ProviderKeychain
+    let preference: DuoReaderPreference
+    let incomingLink: NativeReaderLink?
+
+    @State private var opened: OpenDocument?
+    @State private var error: String?
+
+    var body: some View {
+        Group {
+            if let opened {
+                NativeReader(library: library, opened: opened, settings: settings, keychain: keychain, preference: preference,
+                             incomingLink: incomingLink)
+                    .id(entry.id)
+            } else if let error {
+                ContentUnavailableView("Can’t open document", systemImage: "exclamationmark.triangle", description: Text(error))
+            } else {
+                ProgressView("Opening document…")
+            }
+        }
+        .task(id: entry.id) {
+            do { opened = try await library.open(entry.id) }
+            catch { self.error = error.localizedDescription }
+        }
+    }
+}
+
+struct NativeReader: View {
+    private enum Sheet: String, Identifiable {
+        case outline, search, original, intelligence
+        var id: String { rawValue }
+    }
+
+    private enum Export: String {
+        case rich, notes, obsidian, original, desktop
+    }
+
+    let library: NativeLibrary
+    let opened: OpenDocument
+    let settings: ModelSettings
+    let keychain: ProviderKeychain
+    let preference: DuoReaderPreference
+    let incomingLink: NativeReaderLink?
+
+    @State private var reading: NativeReadingState
+    @State private var pane: DuoReaderPane?
+    @State private var originalTab = false
+    @State private var sheet: Sheet?
+    @State private var search = ""
+    @State private var selection: String?
+    @State private var scrollTarget: String?
+    @State private var saveTask: Task<Void, Never>?
+    @State private var noteDraft: NoteAnchor?
+    @State private var focusedAsk: Annotation?
+    @State private var refreshNotes = 0
+    @State private var importingNotes = false
+    @State private var shownAskHistory: [TextFoldAnnotations.AskTurn] = []
+    @State private var engine: IntelligenceEngine?
+    @State private var error: String?
+    @State private var exporting = false
+    @State private var exported: NativeExportFile?
+    @State private var zoomStart: ReadingLevel?
+
+    @ScaledMetric(relativeTo: .body) private var baseSize = 18
+
+    init(library: NativeLibrary, opened: OpenDocument, settings: ModelSettings, keychain: ProviderKeychain,
+         preference: DuoReaderPreference, incomingLink: NativeReaderLink?) {
+        self.library = library
+        self.opened = opened
+        self.settings = settings
+        self.keychain = keychain
+        self.preference = preference
+        self.incomingLink = incomingLink
+        var saved = opened.state
+        if saved.unitID.flatMap({ opened.document.units[$0] }) == nil {
+            saved.unitID = opened.document.unitOrder.first
+            saved.sentence = nil
+        }
+        saved.scale = min(1.65, max(0.75, saved.scale))
+        _reading = State(initialValue: saved)
+    }
+
+    private var document: NativeDocument { opened.document }
+    private var unit: NativeDocument.Unit? { reading.unitID.flatMap { document.units[$0] } }
+    private var language: String { reading.language ?? document.sourceLanguage }
+    private var sources: [SourceUnit] { unit.map { [document.source($0)].filter { !$0.sentences.isEmpty } } ?? [] }
+    private var languages: [String] {
+        let embedded = document.units.values.flatMap { $0.tr?.keys.map { $0 } ?? [] }
+        return Set(embedded + Array(reading.translations.keys)).subtracting([document.sourceLanguage]).sorted()
+    }
+
+    var body: some View {
+        DuoReaderLayout(selection: $pane, preference: preference) {
+            reader
+        } evidence: {
+            companion
+        } notes: {
+            AnnotationsList(store: opened.notes, newAnchor: currentAnchor, onOpen: openNote)
+                .id(refreshNotes)
+        }
+        .navigationTitle(opened.entry.displayTitle)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) { readerTools }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) { controls }
+        .sheet(item: $sheet) { item in
+            NavigationStack {
+                sheetContent(item)
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { sheet = nil } } }
+            }
+        }
+        .sheet(isPresented: Binding(get: { noteDraft != nil }, set: { if !$0 { noteDraft = nil } })) {
+            if let noteDraft {
+                NavigationStack {
+                    AnnotationEditor(store: opened.notes, adding: noteDraft) { _ in refreshNotes += 1 }
+                }
+            }
+        }
+        .fileExporter(isPresented: $exporting, document: exported, contentType: exported?.type ?? .data,
+                      defaultFilename: exported?.name) { result in
+            if case .failure(let error) = result { self.error = error.localizedDescription }
+        }
+        .alert("TextFold", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+            Button("OK", role: .cancel) { error = nil }
+        } message: { Text(error ?? "") }
+        .fileImporter(isPresented: $importingNotes, allowedContentTypes: [.json]) { result in
+            Task { await importNotes(result) }
+        }
+        .onChange(of: reading) { _, value in save(value) }
+        .task(id: incomingLink?.id) { await followLink() }
+    }
+
+    private var reader: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 20) {
+                    title
+                    ForEach(opened.richBlocks.blocks) { block in
+                        row(block)
+                            .id(block.anchor ?? "block-\(block.id)")
+                    }
+                    ForEach(document.unitOrder.filter { id in !renderedIDs.contains(id) }, id: \.self) { id in
+                        if let unit = document.units[id] { unitRow(unit).id(id) }
+                    }
+                }
+                .scrollTargetLayout()
+                .padding(.horizontal, 22)
+                .padding(.vertical, 28)
+                .frame(maxWidth: 760)
+                .frame(maxWidth: .infinity)
+            }
+            .scrollPosition(id: $selection, anchor: .top)
+            .onChange(of: selection) { _, id in
+                if let id, document.units[id] != nil, id != reading.unitID {
+                    reading.unitID = id
+                    reading.sentence = nil
+                }
+            }
+            .onChange(of: scrollTarget) { _, id in
+                guard let id else { return }
+                proxy.scrollTo(id, anchor: .top)
+                scrollTarget = nil
+            }
+            .onAppear {
+                if opened.state.unitID != nil { selection = reading.unitID }
+            }
+            .simultaneousGesture(MagnifyGesture()
+                .onChanged { value in
+                    if zoomStart == nil { zoomStart = reading.level }
+                    guard let start = zoomStart else { return }
+                    let level = start.zoomed(by: value.magnification)
+                    if reading.level != level { setLevel(level) }
+                }
+                .onEnded { _ in zoomStart = nil })
+        }
+        .background(Color(uiColor: .systemBackground))
+    }
+
+    private var renderedIDs: Set<String> { Set(opened.richBlocks.blocks.compactMap(\.unitID)) }
+
+    private var title: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(opened.entry.displayTitle)
+                .font(.system(.largeTitle, design: .serif, weight: .semibold))
+                .accessibilityAddTraits(.isHeader)
+            if let authors = document.meta.authors, !authors.isEmpty {
+                Text(authors.joined(separator: ", ")).font(.subheadline).foregroundStyle(.secondary)
+            }
+            if document.meta.native_coverage == "abstract" {
+                Text("Abstract").font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func row(_ block: TextFoldNativeDocument.Block) -> some View {
+        if let id = block.unitID, let unit = document.units[id] {
+            unitRow(unit, block: block)
+        } else {
+            TextFoldNativeBlockView(block: block, document: opened.richBlocks, asset: localAsset, onNavigate: jump)
+        }
+    }
+
+    private func unitRow(_ unit: NativeDocument.Unit, block: TextFoldNativeDocument.Block? = nil) -> some View {
+        VStack(alignment: .leading, spacing: 9) {
+            if let override = generatedText(unit, at: reading.level) {
+                Text(override)
+                    .font(.system(size: baseSize * reading.scale, design: .serif))
+                    .textSelection(.enabled)
+            } else if let block {
+                let tokens = document.tokens(unit, at: reading.level, language: language).map {
+                    TextFoldNativeDocument.Token(text: $0.t, atomID: $0.a, tex: $0.x, font: $0.f, spaceAfter: $0.spaceAfter)
+                }
+                TextFoldNativeBlockView(block: block, document: opened.richBlocks, tokens: tokens, asset: localAsset, onNavigate: jump)
+                    .font(.system(size: baseSize * reading.scale, design: .serif))
+                    .lineSpacing(5)
+                    .textSelection(.enabled)
+            } else {
+                Text(document.text(document.tokens(unit, at: reading.level, language: language)))
+                    .font(.system(size: baseSize * reading.scale, design: .serif))
+                    .textSelection(.enabled)
+            }
+            if reading.unitID == unit.id {
+                ViewThatFits {
+                    HStack(spacing: 14) { unitActions }
+                    VStack(alignment: .leading, spacing: 8) { unitActions }
+                }
+                .font(.footnote)
+                .buttonStyle(.borderless)
+                if let selected = reading.sentence,
+                   let sentence = document.source(unit).sentences.first(where: { $0.id == String(selected) }) {
+                    Label(sentence.text, systemImage: "text.quote")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .accessibilityLabel("Selected source sentence. \(sentence.text)")
+                }
+            }
+        }
+        .padding(.vertical, 4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            if reading.unitID != unit.id {
+                reading.unitID = unit.id
+                reading.sentence = nil
+            }
+        }
+        .accessibilityAction(named: "Select passage") {
+            reading.unitID = unit.id
+            reading.sentence = nil
+        }
+    }
+
+    @ViewBuilder private var unitActions: some View {
+        Button("Evidence", systemImage: "text.quote") { showEvidence() }
+        Button("Add note", systemImage: "square.and.pencil") { noteDraft = currentAnchor }
+        Button("Ask", systemImage: "sparkle.magnifyingglass") { showIntelligence() }
+    }
+
+    private var controls: some View {
+        VStack(spacing: 0) {
+            Divider()
+            HStack(spacing: 6) {
+                ForEach(ReadingLevel.allCases) { level in
+                    Button { setLevel(level) } label: {
+                        Text(level.label)
+                            .font(.caption.weight(reading.level == level ? .semibold : .regular))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .buttonStyle(.plain)
+                    .background(reading.level == level ? Color.accentColor.opacity(0.17) : .clear, in: Capsule())
+                    .accessibilityAddTraits(reading.level == level ? .isSelected : [])
+                }
+            }
+            .padding(.horizontal, 12)
+        }
+        .background(.regularMaterial)
+    }
+
+    private var readerTools: some View {
+        Menu {
+            Button("Sections", systemImage: "list.bullet.indent") { sheet = .outline }
+            Button("Find in document", systemImage: "magnifyingglass") { sheet = .search }
+            Button("Evidence", systemImage: "text.quote") { showEvidence() }
+            Button("Original", systemImage: "doc") { sheet = .original }
+            Button("Annotations", systemImage: "note.text") { pane = .notes }
+            Button("Import annotations", systemImage: "square.and.arrow.down") { importingNotes = true }
+            Button("Reader", systemImage: "book") { pane = .reader }
+            if !languages.isEmpty {
+                Picker("Reading language", selection: Binding(get: { language }, set: { reading.language = $0 })) {
+                    ForEach([document.sourceLanguage] + languages, id: \.self) { code in
+                        Text(Locale.current.localizedString(forIdentifier: code) ?? code).tag(code)
+                    }
+                }
+            }
+            Menu("Text size", systemImage: "textformat.size") {
+                Button("Larger text", systemImage: "plus.magnifyingglass") { reading.scale = min(1.65, reading.scale + 0.1) }
+                Button("Smaller text", systemImage: "minus.magnifyingglass") { reading.scale = max(0.75, reading.scale - 0.1) }
+                Button("Reset text size", systemImage: "arrow.counterclockwise") { reading.scale = 1 }
+            }
+            Button("Fold, Translate, or Ask", systemImage: "sparkles") { showIntelligence() }
+            Menu("Export", systemImage: "square.and.arrow.up") {
+                Button("TextFold document JSON") { export(.rich) }
+                Button("Notes JSON") { export(.notes) }
+                Button("Notes for Obsidian") { export(.obsidian) }
+                if opened.original != nil { Button("Original file") { export(.original) } }
+                if opened.entry.bundleID != nil { Button("Desktop annotation edits") { export(.desktop) } }
+            }
+        } label: { Label("Reader actions", systemImage: "ellipsis.circle") }
+    }
+
+    @ViewBuilder private var companion: some View {
+        VStack(spacing: 0) {
+            Picker("Source panel", selection: $originalTab) {
+                Text("Evidence").tag(false)
+                Text("Original").tag(true)
+            }
+            .pickerStyle(.segmented)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            if originalTab { original }
+            else { evidence }
+        }
+        .background(Color(uiColor: .secondarySystemBackground))
+    }
+
+    private var evidence: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                if let unit {
+                    let source = document.source(unit)
+                    let cited = Set(reading.folds[unit.id]?.citations.compactMap { Int($0.id.sentenceID) }
+                                    ?? document.evidence(unit))
+                    Text("Source sentences").font(.headline).accessibilityAddTraits(.isHeader)
+                    if let model = reading.folds[unit.id]?.provenance, case .model(let name) = model {
+                        Text("Fold by \(name)").font(.caption).foregroundStyle(.secondary)
+                    } else if let model = unit.lad?.model, !model.isEmpty {
+                        Text(model == "local" ? "Local fold" : "Fold by \(model)").font(.caption).foregroundStyle(.secondary)
+                    }
+                    ForEach(source.sentences) { sentence in
+                        let index = Int(sentence.id)
+                        VStack(alignment: .leading, spacing: 6) {
+                            if index.map(cited.contains) == true {
+                                Label("Evidence", systemImage: "text.quote").font(.caption.weight(.medium))
+                                    .foregroundStyle(Color.accentColor)
+                            }
+                            Button {
+                                reading.sentence = index
+                            } label: {
+                                Text(sentence.text).font(.system(.body, design: .serif))
+                                    .multilineTextAlignment(.leading)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            .buttonStyle(.plain)
+                            if index != nil, index == reading.sentence {
+                                HStack {
+                                    Button("Show in reader") { showSentence(unit.id, index) }
+                                    Button("Add note") {
+                                        noteDraft = document.anchor(unit, level: .full, sentence: index,
+                                                                    language: document.sourceLanguage, displayed: sentence.text)
+                                    }
+                                }
+                                .font(.caption)
+                                .buttonStyle(.borderless)
+                            }
+                        }
+                        .padding(10)
+                        .background(index != nil && reading.sentence == index
+                                    ? Color.accentColor.opacity(0.12) : Color(uiColor: .systemBackground),
+                                    in: RoundedRectangle(cornerRadius: 10))
+                    }
+                    ForEach(Array((document.edges ?? []).filter { $0.f == unit.id && $0.t != nil }.enumerated()), id: \.offset) { _, link in
+                        if let target = link.t {
+                            Button(link.rel?.capitalized ?? "Related passage", systemImage: "arrow.turn.down.right") { jump(target) }
+                        }
+                    }
+                } else {
+                    ContentUnavailableView("Select a passage", systemImage: "text.quote")
+                }
+            }
+            .padding()
+        }
+    }
+
+    @ViewBuilder private var original: some View {
+        if let url = opened.original {
+            OriginalDocumentView(url: url, location: unit.flatMap { document.pdfmap?[$0.id] })
+        } else if let url = document.meta.url {
+            VStack(spacing: 12) {
+                Text("Source page").font(.headline)
+                Link(url.host ?? "Open original", destination: url)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            ContentUnavailableView("Original file unavailable", systemImage: "doc", description: Text("Import the original file or a desktop transfer folder to view it here."))
+        }
+    }
+
+    @ViewBuilder private func sheetContent(_ item: Sheet) -> some View {
+        switch item {
+        case .outline:
+            List(document.chunks) { section in
+                Button(section.title.isEmpty ? "Introduction" : section.title) {
+                    sheet = nil
+                    jump(section.id)
+                }
+                .padding(.leading, CGFloat(min(3, max(0, (section.level ?? 2) - 2))) * 12)
+            }
+            .navigationTitle("Sections")
+        case .search:
+            let matches = document.search(search, language: language) { unit, level, code in
+                generatedText(unit, at: level, in: code)
+            }
+            List(matches) { result in
+                Button {
+                    sheet = nil
+                    reading.level = result.level
+                    reading.language = result.language
+                    jump(result.id)
+                } label: {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(result.unit.chunk.flatMap { document.sectionTitles[$0] } ?? "Passage").font(.headline)
+                        Text(result.text).lineLimit(4)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .overlay {
+                if !search.isEmpty && matches.isEmpty {
+                    ContentUnavailableView.search(text: search)
+                }
+            }
+            .searchable(text: $search, prompt: "Find a word or phrase")
+            .navigationTitle("Find")
+        case .original:
+            original.navigationTitle("Original")
+        case .intelligence:
+            if let engine {
+                VStack(spacing: 0) {
+                    if !shownAskHistory.isEmpty {
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 8) {
+                                ForEach(shownAskHistory.indices, id: \.self) { index in
+                                    Text(shownAskHistory[index].question).font(.headline)
+                                    Text(shownAskHistory[index].answer)
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding()
+                        }
+                        .frame(maxHeight: 168)
+                    }
+                    IntelligenceActionsView(
+                        engine: engine, documentID: document.meta.id, units: sources, folds: reading.folds,
+                        history: askHistory,
+                        onFold: { result in
+                            if result.provenance != .firstSentence || unit?.lad?.model == nil {
+                                reading.folds[result.unitID] = result
+                            }
+                        },
+                        onTranslation: { result in
+                            reading.translations[result.language, default: [:]][result.unitID] = result
+                            reading.language = result.language
+                        },
+                        onAnswer: storeAnswer,
+                        onCitation: { source in
+                            sheet = nil
+                            showSentence(source.id.unitID, Int(source.id.sentenceID))
+                        }
+                    )
+                }
+                .navigationTitle("Reading tools")
+            }
+        }
+    }
+
+    private var askHistory: [TextFoldIntelligence.AskTurn] {
+        (focusedAsk?.turns ?? []).map { .init(question: $0.question, answer: $0.answer) }
+    }
+
+    private var currentAnchor: NoteAnchor {
+        guard let unit else { return .paper(language: language, level: reading.level.rawValue) }
+        let displayed = generatedText(unit, at: reading.level) ?? document.text(document.tokens(unit, at: reading.level, language: language))
+        return document.anchor(unit, level: reading.level, sentence: reading.sentence, language: language, displayed: displayed)
+    }
+
+    private func setLevel(_ level: ReadingLevel) {
+        guard reading.level != level else { return }
+        reading.level = level
+        if let id = reading.unitID { scrollTarget = id }
+    }
+
+    private func jump(_ anchor: String) {
+        if document.units[anchor] != nil {
+            reading.unitID = anchor
+        } else if let first = document.chunks.first(where: { $0.id == anchor })?.units.first,
+                  document.units[first] != nil {
+            reading.unitID = first
+        }
+        reading.sentence = nil
+        if pane == .notes || pane == .evidence { pane = nil }
+        scrollTarget = anchor
+    }
+
+    private func showSentence(_ id: String, _ index: Int?) {
+        jump(id)
+        reading.level = .full
+        reading.language = document.sourceLanguage
+        reading.sentence = index
+    }
+
+    private func showEvidence() {
+        originalTab = false
+        pane = .evidence
+    }
+
+    private func openNote(_ note: Annotation) {
+        if let id = note.anchor.unit {
+            jump(note.anchor.equation ?? id)
+            reading.unitID = document.units[id] == nil ? reading.unitID : id
+            reading.sentence = note.anchor.sentences?.first
+        } else if let section = note.anchor.section {
+            jump(section)
+        }
+        if let level = ReadingLevel(rawValue: note.anchor.level) { reading.level = level }
+        if let lang = note.anchor.language, lang == document.sourceLanguage || languages.contains(lang) { reading.language = lang }
+        if note.kind == .ask { showIntelligence(thread: note) }
+    }
+
+    private func showIntelligence(thread: Annotation? = nil) {
+        do {
+            let provider = try settings.makeProvider(keychain: keychain)
+            focusedAsk = thread
+            shownAskHistory = thread?.turns ?? []
+            engine = IntelligenceEngine(resultsDirectory: opened.directory.appendingPathComponent("intelligence"), provider: provider)
+            sheet = .intelligence
+        } catch { self.error = error.localizedDescription }
+    }
+
+    private func storeAnswer(_ answer: AskAnswer) {
+        let turn = TextFoldAnnotations.AskTurn(fields: [
+            "q": .string(answer.turn.question), "a": .string(answer.turn.answer), "model": .string(answer.model),
+            "lang": .string(language), "at": .string(ISO8601DateFormatter().string(from: .now)),
+            "cites": .array(answer.citations.map { .string($0.id.unitID) })
+        ])
+        var note = focusedAsk ?? Annotation(kind: .ask, anchor: currentAnchor)
+        note.turns += [turn]
+        focusedAsk = note
+        let saved = note
+        Task {
+            do {
+                _ = try await opened.notes.put(saved)
+                refreshNotes += 1
+            } catch { self.error = error.localizedDescription }
+        }
+    }
+
+    private func generatedText(_ unit: NativeDocument.Unit, at level: ReadingLevel, in requestedLanguage: String? = nil) -> String? {
+        let language = requestedLanguage ?? self.language
+        if let translated = reading.translations[language]?[unit.id] {
+            switch level {
+            case .full: return translated.sentences.map(\.text).joined(separator: " ")
+            case .brief:
+                let cited = Set((reading.folds[unit.id]?.citations.compactMap { Int($0.id.sentenceID) }) ?? document.evidence(unit))
+                return translated.sentences.filter { Int($0.id).map(cited.contains) == true }.map(\.text).joined(separator: " ")
+            case .key: return translated.fold?.key ?? translated.sentences.first?.text
+            case .takeaway: return translated.fold?.takeaway ?? translated.sentences.first?.text
+            case .topic: return translated.fold?.topic ?? translated.sentences.first?.text
+            }
+        }
+        guard language == document.sourceLanguage, let fold = reading.folds[unit.id] else { return nil }
+        switch level {
+        case .full: return nil
+        case .brief: return fold.brief
+        case .key: return fold.key
+        case .takeaway: return fold.takeaway
+        case .topic: return fold.topic
+        }
+    }
+
+    private func save(_ value: NativeReadingState) {
+        let previous = saveTask
+        saveTask = Task {
+            await previous?.value
+            do { try await library.save(value, for: opened.entry.id) }
+            catch { self.error = error.localizedDescription }
+        }
+    }
+
+    private func importNotes(_ result: Result<URL, Error>) async {
+        do {
+            let url = try result.get()
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            _ = try await opened.notes.importJSON(Data(contentsOf: url))
+            refreshNotes += 1
+            pane = .notes
+        } catch { self.error = error.localizedDescription }
+    }
+
+    private func followLink() async {
+        guard let incomingLink else { return }
+        do {
+            if let id = incomingLink.note {
+                let notes = try await opened.notes.load()
+                guard let note = notes.notes.first(where: { $0.id == id }) else { throw NativeError.missingDocument }
+                openNote(note)
+            } else if let id = incomingLink.unit {
+                jump(id)
+            }
+        } catch { self.error = error.localizedDescription }
+    }
+
+    private func localAsset(_ reference: String) -> Data? {
+        guard let bundleID = opened.entry.bundleID, !reference.hasPrefix("data:") else { return nil }
+        let desktopName = reference.components(separatedBy: "/").last?
+            .replacingOccurrences(of: #"[^\p{L}\p{N}_.-]"#, with: "_", options: .regularExpression) ?? ""
+        var candidates: [String] = []
+        if !desktopName.isEmpty, desktopName != ".", desktopName != ".." {
+            candidates = ["img/" + desktopName, "img/" + desktopName + ".webp"]
+        }
+        if let decoded = reference.removingPercentEncoding {
+            let name = decoded.replacingOccurrences(of: #"^(?:\./|/)+"#, with: "", options: .regularExpression)
+            if !name.isEmpty, !name.contains(":"), !name.contains("\\"), !name.contains("?"), !name.contains("#"),
+               !name.split(separator: "/").contains(where: { $0 == ".." || $0 == "." }) {
+                candidates += [name, "figures/" + name, "assets/" + name]
+            }
+        }
+        let folder = opened.directory.deletingLastPathComponent().appending(path: ".bundles", directoryHint: .isDirectory)
+            .appending(path: bundleID, directoryHint: .isDirectory)
+            .appending(path: "documents", directoryHint: .isDirectory)
+            .appending(path: opened.entry.documentID, directoryHint: .isDirectory)
+            .appending(path: "files", directoryHint: .isDirectory)
+        for path in candidates {
+            let candidate = folder.appending(path: path).resolvingSymlinksInPath()
+            if candidate.pathComponents.starts(with: folder.resolvingSymlinksInPath().pathComponents),
+               let bytes = try? Data(contentsOf: candidate, options: .mappedIfSafe) {
+                return bytes
+            }
+        }
+        return nil
+    }
+
+    private func export(_ format: Export) {
+        Task {
+            do {
+                let id = opened.entry.documentID.replacingOccurrences(of: #"[^a-zA-Z0-9._-]"#, with: "-", options: .regularExpression)
+                switch format {
+                case .rich:
+                    exported = NativeExportFile(data: try await library.richExport(opened.entry.id), type: .json, name: id + ".json")
+                case .notes:
+                    exported = NativeExportFile(data: try await opened.notes.exportJSON(), type: .json, name: id + ".notes.json")
+                case .obsidian:
+                    let notes = try await opened.notes.load()
+                    let out = ObsidianExport.notes(notes, sectionTitles: document.sectionTitles)
+                    let markdown = out.markdown.replacingOccurrences(of: "(textfold://open?", with: "(textfold-native://open?")
+                    exported = NativeExportFile(data: Data(markdown.utf8),
+                                                type: UTType(filenameExtension: "md") ?? .plainText, name: out.filename)
+                case .original:
+                    guard let url = opened.original else { throw NativeError.missingDocument }
+                    exported = NativeExportFile(data: try Data(contentsOf: url),
+                                                type: UTType(filenameExtension: url.pathExtension) ?? .data, name: url.lastPathComponent)
+                case .desktop:
+                    let notes = try await opened.notes.load()
+                    let data = try await library.editsExport(opened, notes: notes)
+                    exported = NativeExportFile(data: data, type: .json, name: id + ".mobile-edits.json")
+                }
+                exporting = true
+            } catch { self.error = error.localizedDescription }
+        }
+    }
+}
+
+struct NativeExportFile: FileDocument {
+    static var readableContentTypes: [UTType] { [.data] }
+    let data: Data
+    let type: UTType
+    let name: String
+
+    init(data: Data, type: UTType, name: String) {
+        self.data = data
+        self.type = type
+        self.name = name
+    }
+
+    init(configuration: ReadConfiguration) throws {
+        guard let bytes = configuration.file.regularFileContents else { throw NativeError.invalidDocument }
+        self.init(data: bytes, type: configuration.contentType, name: configuration.file.filename ?? "document")
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: data)
+    }
+}

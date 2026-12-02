@@ -1,0 +1,182 @@
+import CryptoKit
+import XCTest
+import UIKit
+@testable import TextFoldNative
+import TextFoldAnnotations
+import TextFoldIntelligence
+
+final class NativeReaderTests: XCTestCase {
+    func testBundledRichExampleUsesStableUnitsAtAllFiveLevels() throws {
+        let example = try fixture()
+        XCTAssertEqual(example.meta.title, "Reading the River")
+        XCTAssertEqual(example.unitOrder, ["p-dec59901", "p-a58ec398", "p-d970ef14"])
+        XCTAssertEqual(example.blocks.map(\.k), ["h", "u", "h", "u", "eq", "fig", "raw", "u"])
+        let unit = try XCTUnwrap(example.units["p-a58ec398"])
+        let expected = ["Water speed is", "Water speed is written as $v$", "Water speed is written as $v$.",
+                        "Water speed is written as $v$.", "Water speed is written as $v$. The cross-sectional area is written as $A$. Multiplying the two gives the estimated flow:"]
+        XCTAssertEqual(ReadingLevel.allCases.map { example.text(example.tokens(unit, at: $0)) }, expected)
+        XCTAssertEqual(example.evidence(unit), [0])
+        XCTAssertEqual(example.source(unit).sentences[0].protectedText, ["$v$"])
+        XCTAssertEqual(example.search("côte du pin", language: "en").map(\.id), ["p-dec59901"])
+        XCTAssertEqual(example.notes?.first?.anchor.tokens, 0...2)
+        XCTAssertNotNil(Bundle.main.url(forResource: "example", withExtension: "json"))
+    }
+
+    func testImportPersistsNotesAndReadingStateAndKeepsRichExport() async throws {
+        let root = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = try NativeLibrary(root: root)
+        let markdown = Data("# Study\n\nThe first sentence is short. The second is longer.\n\n| Name | Value |\n| --- | --- |\n| A | 2 |".utf8)
+        let entry = try await library.importSource(markdown, name: "study.md")
+        let opened = try await library.open(entry.id)
+        XCTAssertEqual(try Data(contentsOf: XCTUnwrap(opened.original)), markdown)
+        XCTAssertTrue(opened.document.blocks.contains { $0.k == "fig" })
+        let unitID = try XCTUnwrap(opened.document.unitOrder.first)
+        let unit = try XCTUnwrap(opened.document.units[unitID])
+        let anchor = opened.document.anchor(unit, level: .full, sentence: 1, language: "en", displayed: "")
+        XCTAssertEqual(anchor.quote.exact, "The second is longer.")
+        let annotation = Annotation(kind: .note, anchor: anchor, text: "Check the original.")
+        _ = try await opened.notes.put(annotation)
+        _ = try await opened.notes.updateNote(id: annotation.id) { $0.text = "Checked." }
+        let state = NativeReadingState(unitID: unitID, level: .brief, scale: 1.3, language: "en", sentence: 1)
+        try await library.save(state, for: entry.id)
+        let duplicate = try await library.importSource(markdown, name: "study.md")
+        XCTAssertEqual(duplicate.id, entry.id)
+        let reopenedLibrary = try NativeLibrary(root: root)
+        let reopened = try await reopenedLibrary.open(entry.id)
+        XCTAssertEqual(reopened.state, state)
+        let notes = try await reopened.notes.load()
+        XCTAssertEqual(notes.notes.first?.text, "Checked.")
+        let exported = try await reopenedLibrary.richExport(entry.id)
+        let decoded = try NativeDocument(bytes: exported)
+        XCTAssertEqual(decoded.notes?.first?.id, annotation.id)
+        XCTAssertEqual(decoded.notes?.first?.anchor.sentences, [1])
+        XCTAssertTrue(decoded.blocks.contains { $0.k == "fig" })
+    }
+
+    func testDesktopTransferImportAndRevisionCheckedEdits() async throws {
+        let temp = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: temp) }
+        let folder = temp.appendingPathComponent("transfer")
+        let rich = try richFixture()
+        let document = try NativeDocument(bytes: rich)
+        let documentID = document.meta.id
+        let documentDirectory = folder.appending(path: "documents").appending(path: documentID)
+        try FileManager.default.createDirectory(at: documentDirectory.appending(path: "files"), withIntermediateDirectories: true)
+        let notes = try document.embeddedNotes()
+        let files = [
+            ("document.json", rich), ("reader.html", Data("<html></html>".utf8)),
+            ("notes.json", try notes.json()), ("files/source.md", Data("# Original\n".utf8))
+        ]
+        var manifestFiles: [[String: Any]] = []
+        for (path, data) in files {
+            try data.write(to: documentDirectory.appending(path: path))
+            let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+            manifestFiles.append(["path": path, "size": data.count, "sha256": hash])
+        }
+        let bundleID = String(repeating: "a", count: 32)
+        let revision = String(repeating: "b", count: 64)
+        let manifest: [String: Any] = [
+            "format": "textfold/mobile-bundle", "version": 1, "bundle": bundleID,
+            "documents": [["id": documentID, "title": document.meta.title, "revision": revision, "files": manifestFiles]]
+        ]
+        try JSONSerialization.data(withJSONObject: manifest).write(to: folder.appending(path: "manifest.json"))
+
+        let library = try NativeLibrary(root: temp.appending(path: "library"))
+        let imported = try await library.importFile(folder)
+        let entry = try XCTUnwrap(imported.first)
+        let opened = try await library.open(entry.id)
+        XCTAssertEqual(opened.original?.lastPathComponent, "source.md")
+        let noteID = try XCTUnwrap(notes.notes.first?.id)
+        let updated = try await opened.notes.updateNote(id: noteID) { $0.text = "New reading." }
+        let editData = try await library.editsExport(opened, notes: updated)
+        let value = try XCTUnwrap(JSONSerialization.jsonObject(with: editData) as? [String: Any])
+        XCTAssertEqual(value["format"] as? String, "textfold/mobile-edits")
+        XCTAssertEqual(value["revision"] as? String, revision)
+        let changes = try XCTUnwrap(value["changes"] as? [[String: Any]])
+        XCTAssertEqual(changes.first?["id"] as? String, noteID)
+        XCTAssertEqual(changes.first?["text"] as? String, "New reading.")
+        let reimports = try await library.importFile(folder)
+        XCTAssertEqual(reimports.first?.id, entry.id)
+        let sameNotes = try await opened.notes.load()
+        XCTAssertEqual(sameNotes.notes.first?.text, "New reading.")
+    }
+
+    func testSavedHTMLIsDecodedAsDataAndCorruptImportDoesNotPublish() async throws {
+        let root = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let workspace = root.appending(path: "library")
+        let library = try NativeLibrary(root: workspace)
+        let html = root.appendingPathComponent("saved.html")
+        let bytes = try richFixture()
+        let content = String(decoding: bytes, as: UTF8.self).replacingOccurrences(of: "<", with: #"\u003c"#)
+        let sample = """
+        <html><script>throw new Error("this code is never evaluated");</script>
+        <script type="application/json" id="paper-data">\(content)</script></html>
+        """
+        try Data(sample.utf8).write(to: html)
+        let imported = try await library.importFile(html)
+        XCTAssertEqual(imported.first?.title, "Reading the River")
+        do {
+            _ = try await library.importSource(Data(), name: "blank.txt")
+            XCTFail("Blank input should fail")
+        } catch {}
+        let entries = try await library.entries()
+        XCTAssertEqual(entries.count, 1)
+    }
+
+    func testOfflineIntelligenceReturnsSourceCitation() async throws {
+        let root = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let document = try fixture()
+        let unit = try XCTUnwrap(document.units[try XCTUnwrap(document.unitOrder.first)])
+        let source = document.source(unit)
+        let engine = IntelligenceEngine(resultsDirectory: root)
+        let results = try await engine.fold(documentID: document.meta.id, units: [source])
+        let result = try XCTUnwrap(results.first)
+        XCTAssertEqual(result.provenance, .firstSentence)
+        XCTAssertEqual(result.citations.first?.id.unitID, unit.id)
+        XCTAssertEqual(result.citations.first?.quote, source.sentences.first?.text)
+    }
+
+    @MainActor
+    func testSelectablePDFRetainsOriginalAndPageLocation() async throws {
+        let root = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let bounds = CGRect(x: 0, y: 0, width: 400, height: 500)
+        let pdf = UIGraphicsPDFRenderer(bounds: bounds).pdfData { context in
+            for line in ["First page reports snowmelt.", "Second page gives the flow estimate."] {
+                context.beginPage()
+                (line as NSString).draw(at: CGPoint(x: 44, y: 80), withAttributes: [.font: UIFont.systemFont(ofSize: 18)])
+            }
+        }
+        let library = try NativeLibrary(root: root)
+        let entry = try await library.importSource(pdf, name: "river.pdf")
+        let document = try await library.open(entry.id)
+        XCTAssertEqual(try Data(contentsOf: XCTUnwrap(document.original)), pdf)
+        let second = try XCTUnwrap(document.document.search("flow estimate", language: "en").first)
+        let location = try XCTUnwrap(document.document.pdfmap?[second.id])
+        XCTAssertEqual(location.page, 2)
+        XCTAssertFalse(location.boxes?.isEmpty ?? true)
+    }
+
+    func testPinchStepsClampToReadingLevels() {
+        XCTAssertEqual(ReadingLevel.key.zoomed(by: 0.7), .takeaway)
+        XCTAssertEqual(ReadingLevel.key.zoomed(by: 1.4), .brief)
+        XCTAssertEqual(ReadingLevel.full.zoomed(by: 8), .full)
+        XCTAssertEqual(ReadingLevel.topic.zoomed(by: 0.001), .topic)
+        XCTAssertEqual(ReadingLevel.brief.zoomed(by: .infinity), .brief)
+    }
+
+    private func fixture() throws -> NativeDocument { try NativeDocument(bytes: richFixture()) }
+
+    private func richFixture() throws -> Data {
+        try Data(contentsOf: XCTUnwrap(Bundle.main.url(forResource: "example-rich", withExtension: "json")))
+    }
+
+    private func temporaryDirectory() throws -> URL {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        return directory
+    }
+}
