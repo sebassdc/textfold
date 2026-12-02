@@ -9,9 +9,9 @@ Set the local iOS release tag or its full commit. These commands use the web app
 ```sh
 pin=ios-web-1.0.0
 project=ios/TextFold.xcodeproj
-spec=ios/WebApp/project.yml
-scheme=TextFold
-product=TextFold.app
+spec=ios/project.yml
+scheme=TextFoldWeb
+product=TextFoldWeb.app
 bundle=app.textfold.web
 sim_release="$HOME/Downloads/textfold-web-simulator"
 tool="$PWD/tools/ios-release/release.py"
