@@ -22,6 +22,39 @@ final class NativeReaderTests: XCTestCase {
         XCTAssertNotNil(Bundle.main.url(forResource: "example", withExtension: "json"))
     }
 
+    func testTopicsKeepSectionHierarchyAndTypedLinkDirection() throws {
+        var raw = try XCTUnwrap(JSONSerialization.jsonObject(with: richFixture()) as? [String: Any])
+        let first = "p-dec59901", second = "p-a58ec398", third = "p-d970ef14"
+        raw["chunks"] = [
+            ["id": "lead", "title": "", "units": [first]],
+            ["id": "method", "num": "1", "title": "Method", "level": 2, "units": [second]],
+            ["id": "results", "title": "Results", "level": 3, "units": [third, second, "missing"]],
+            ["id": "conclusion", "title": "Conclusion", "level": 2, "units": []]
+        ]
+        var units = try XCTUnwrap(raw["units"] as? [String: [String: Any]])
+        var ladder = try XCTUnwrap(units[second]?["lad"] as? [String: Any])
+        ladder["role"] = "method"
+        units[second]?["lad"] = ladder
+        raw["units"] = units
+        raw["edges"] = [
+            ["f": second, "t": third, "tk": "unit", "rel": "supports"],
+            ["f": second, "t": "flow", "tk": "eq", "rel": "ref"],
+            ["f": second, "t": "missing", "tk": "unit", "rel": "qualifies"],
+            ["f": second, "t": first, "tk": "chunk", "rel": "ref"]
+        ]
+        let document = try NativeDocument(bytes: JSONSerialization.data(withJSONObject: raw))
+        let topics = NativeTopics(document: document, anchors: ["eq:flow"]) { $0.id }
+
+        XCTAssertEqual(topics.nodes[.root]?.children, [.passage(first), .section("method"), .section("conclusion")])
+        XCTAssertEqual(topics.nodes[.section("method")]?.title, "1 Method")
+        XCTAssertEqual(topics.nodes[.section("method")]?.children, [.passage(second), .section("results")])
+        XCTAssertEqual(topics.nodes[.section("results")]?.children, [.passage(third)])
+        XCTAssertEqual(topics.nodes[.passage(second)]?.role, "method")
+        XCTAssertEqual(topics.links[second]?.map(\.target), [third, "eq:flow"])
+        XCTAssertEqual(topics.links[second]?.map(\.relation), ["supports", "ref"])
+        XCTAssertEqual(topics.links[third], [.init(target: second, title: second, relation: "supports", incoming: true)])
+    }
+
     func testImportPersistsNotesAndReadingStateAndKeepsRichExport() async throws {
         let root = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }

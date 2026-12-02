@@ -74,6 +74,7 @@ struct NativeDocument: Decodable, Sendable {
             let tn: Int?
             let topic: [Token]?
             let model: String?
+            let role: String?
         }
 
         struct Layer: Decodable, Sendable {
@@ -104,6 +105,7 @@ struct NativeDocument: Decodable, Sendable {
         let id: String
         let title: String
         let level: Int?
+        let num: String?
         let units: [String]
     }
 
