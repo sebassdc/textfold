@@ -32,3 +32,9 @@ STATUS.md
 site/dist/
 site/preview.html
 site/_*
+
+# Local Swift package and Xcode build state
+ios/**/.build/
+ios/**/.swiftpm/
+ios/**/xcuserdata/
+ios/**/DerivedData/
