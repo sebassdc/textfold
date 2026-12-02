@@ -7,24 +7,29 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		098216101FA99B018DED6CD5 /* TextFoldZotero in Frameworks */ = {isa = PBXBuildFile; productRef = 7771ED865ED0EA08468B09C3 /* TextFoldZotero */; };
-		2975213B2CA391119AD9C33E /* TextFoldImport in Frameworks */ = {isa = PBXBuildFile; productRef = F06334E7C64D7668F17AD381 /* TextFoldImport */; };
+		098216101FA99B018DED6CD5 /* TextFoldSourcesImport in Frameworks */ = {isa = PBXBuildFile; productRef = 4D74E3D2F37A5532C2CBE111 /* TextFoldSourcesImport */; };
+		2975213B2CA391119AD9C33E /* ZIPFoundation in Frameworks */ = {isa = PBXBuildFile; productRef = B3AE4A52BB16F586BD2184FB /* ZIPFoundation */; };
 		317EE4883B982B11C8734028 /* example.json in Resources */ = {isa = PBXBuildFile; fileRef = E1F84BF890F4B730C6689B28 /* example.json */; };
-		3560234B62DC75718D6092E1 /* TextFoldTransfer in Frameworks */ = {isa = PBXBuildFile; productRef = C5F639030075F4CD780C5386 /* TextFoldTransfer */; };
-		4B85F477E285E1EE78DBA1EA /* TextFoldAnnotations in Frameworks */ = {isa = PBXBuildFile; productRef = BA17C0C13169CED438BDFFE3 /* TextFoldAnnotations */; };
+		3560234B62DC75718D6092E1 /* TextFoldIntelligence in Frameworks */ = {isa = PBXBuildFile; productRef = 959A4D35866F2F8C6DA7C721 /* TextFoldIntelligence */; };
+		4B85F477E285E1EE78DBA1EA /* TextFoldDuoLayout in Frameworks */ = {isa = PBXBuildFile; productRef = 78697AA8118C08C3D442FE93 /* TextFoldDuoLayout */; };
 		58DE111498D69F55CD7BF26C /* OriginalDocumentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0EA9A374E29D396A064B2536 /* OriginalDocumentView.swift */; };
 		660B0B33241F65914771A610 /* NativeReaderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3CCCFD60D9C29FDFE2477C2 /* NativeReaderTests.swift */; };
-		88AEB7ABCD7EB8DD0DDC290F /* TextFoldSourcesImport in Frameworks */ = {isa = PBXBuildFile; productRef = 4D74E3D2F37A5532C2CBE111 /* TextFoldSourcesImport */; };
+		88AEB7ABCD7EB8DD0DDC290F /* TextFoldTransfer in Frameworks */ = {isa = PBXBuildFile; productRef = C5F639030075F4CD780C5386 /* TextFoldTransfer */; };
 		9CE3FEED814AFA0F1456F1FF /* NativeLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6DC1321B977CD8E1D485872 /* NativeLibrary.swift */; };
+		9E7647731C2FE765CB4AAD70 /* DesktopSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = 795B8E92F2D2C73BD3EDD273 /* DesktopSync.swift */; };
 		A0F08C62077164BACE23C7AC /* NativeDocument.swift in Sources */ = {isa = PBXBuildFile; fileRef = 491BC4495112E0611963E7B0 /* NativeDocument.swift */; };
+		A25457E3463746926EACC282 /* DesktopPairingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAB32E1F5D28C64D07833F39 /* DesktopPairingView.swift */; };
 		A4922B225AC90FE49C7A770C /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D098AF460FCF661FB6857D37 /* Assets.xcassets */; };
 		AFEE6ADE80006B703B710EC3 /* TextFoldNativeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 545125AC5212B8DF91A667D2 /* TextFoldNativeApp.swift */; };
 		B5923601669222A28BAC07EB /* NativeReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC529D7AEF65D2370E5569A8 /* NativeReader.swift */; };
 		B8860EFF22001F5FC02A2B69 /* example.md in Resources */ = {isa = PBXBuildFile; fileRef = 6E4D2FC57A362042C9A95C90 /* example.md */; };
-		BE555AF1D8B3FCD0AEED2C46 /* TextFoldIntelligence in Frameworks */ = {isa = PBXBuildFile; productRef = 959A4D35866F2F8C6DA7C721 /* TextFoldIntelligence */; };
+		BE555AF1D8B3FCD0AEED2C46 /* TextFoldAnnotations in Frameworks */ = {isa = PBXBuildFile; productRef = BA17C0C13169CED438BDFFE3 /* TextFoldAnnotations */; };
+		C249FDDFDFBCBF9667CF861F /* NativeSyncStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F715A5D80CB8B5336D07A9C1 /* NativeSyncStoreTests.swift */; };
+		CAFD5AEEF426E344BE5F6875 /* NativeSyncStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FED5A519FA1A552B705FB7B /* NativeSyncStore.swift */; };
+		D2AE9DA1EB83BCEBA8456C30 /* TextFoldNativeBlocks in Frameworks */ = {isa = PBXBuildFile; productRef = B34E64276F34B1C57244E6A2 /* TextFoldNativeBlocks */; };
 		D3D3AEA33E54C7120B9796C0 /* example-rich.json in Resources */ = {isa = PBXBuildFile; fileRef = 7D2D385F1F171EFDE0EF7835 /* example-rich.json */; };
-		D8FBDF0503868CE364E6E2B0 /* TextFoldDuoLayout in Frameworks */ = {isa = PBXBuildFile; productRef = 78697AA8118C08C3D442FE93 /* TextFoldDuoLayout */; };
-		DF2E0EE1EB899FFC95B5C524 /* TextFoldNativeBlocks in Frameworks */ = {isa = PBXBuildFile; productRef = B34E64276F34B1C57244E6A2 /* TextFoldNativeBlocks */; };
+		D8FBDF0503868CE364E6E2B0 /* TextFoldImport in Frameworks */ = {isa = PBXBuildFile; productRef = F06334E7C64D7668F17AD381 /* TextFoldImport */; };
+		DF2E0EE1EB899FFC95B5C524 /* TextFoldZotero in Frameworks */ = {isa = PBXBuildFile; productRef = 7771ED865ED0EA08468B09C3 /* TextFoldZotero */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -50,8 +55,10 @@
 		68A4B44544BE68E4D9D2444D /* NativeBlocks */ = {isa = PBXFileReference; lastKnownFileType = folder; name = NativeBlocks; path = ../NativeBlocks; sourceTree = SOURCE_ROOT; };
 		6E4D2FC57A362042C9A95C90 /* example.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = example.md; sourceTree = "<group>"; };
 		734434B58512811F3C406A7D /* Zotero */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Zotero; path = ../Zotero; sourceTree = SOURCE_ROOT; };
+		795B8E92F2D2C73BD3EDD273 /* DesktopSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopSync.swift; sourceTree = "<group>"; };
 		7D2D385F1F171EFDE0EF7835 /* example-rich.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "example-rich.json"; sourceTree = "<group>"; };
 		94CFE3B0F1DAB52B24B42AE8 /* TextFoldNativeTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = TextFoldNativeTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		9FED5A519FA1A552B705FB7B /* NativeSyncStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeSyncStore.swift; sourceTree = "<group>"; };
 		A6DC1321B977CD8E1D485872 /* NativeLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeLibrary.swift; sourceTree = "<group>"; };
 		C3CCCFD60D9C29FDFE2477C2 /* NativeReaderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeReaderTests.swift; sourceTree = "<group>"; };
 		CA9752EAA104D52F7910F55C /* DuoLayout */ = {isa = PBXFileReference; lastKnownFileType = folder; name = DuoLayout; path = ../DuoLayout; sourceTree = SOURCE_ROOT; };
@@ -59,6 +66,8 @@
 		DC529D7AEF65D2370E5569A8 /* NativeReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeReader.swift; sourceTree = "<group>"; };
 		E1F84BF890F4B730C6689B28 /* example.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = example.json; sourceTree = "<group>"; };
 		F224189C3C1F5CE1DEF8227A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		F715A5D80CB8B5336D07A9C1 /* NativeSyncStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeSyncStoreTests.swift; sourceTree = "<group>"; };
+		FAB32E1F5D28C64D07833F39 /* DesktopPairingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopPairingView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -66,14 +75,15 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				2975213B2CA391119AD9C33E /* TextFoldImport in Frameworks */,
-				D8FBDF0503868CE364E6E2B0 /* TextFoldDuoLayout in Frameworks */,
-				4B85F477E285E1EE78DBA1EA /* TextFoldAnnotations in Frameworks */,
-				BE555AF1D8B3FCD0AEED2C46 /* TextFoldIntelligence in Frameworks */,
-				3560234B62DC75718D6092E1 /* TextFoldTransfer in Frameworks */,
-				88AEB7ABCD7EB8DD0DDC290F /* TextFoldSourcesImport in Frameworks */,
-				098216101FA99B018DED6CD5 /* TextFoldZotero in Frameworks */,
-				DF2E0EE1EB899FFC95B5C524 /* TextFoldNativeBlocks in Frameworks */,
+				2975213B2CA391119AD9C33E /* ZIPFoundation in Frameworks */,
+				D8FBDF0503868CE364E6E2B0 /* TextFoldImport in Frameworks */,
+				4B85F477E285E1EE78DBA1EA /* TextFoldDuoLayout in Frameworks */,
+				BE555AF1D8B3FCD0AEED2C46 /* TextFoldAnnotations in Frameworks */,
+				3560234B62DC75718D6092E1 /* TextFoldIntelligence in Frameworks */,
+				88AEB7ABCD7EB8DD0DDC290F /* TextFoldTransfer in Frameworks */,
+				098216101FA99B018DED6CD5 /* TextFoldSourcesImport in Frameworks */,
+				DF2E0EE1EB899FFC95B5C524 /* TextFoldZotero in Frameworks */,
+				D2AE9DA1EB83BCEBA8456C30 /* TextFoldNativeBlocks in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -95,6 +105,7 @@
 			isa = PBXGroup;
 			children = (
 				C3CCCFD60D9C29FDFE2477C2 /* NativeReaderTests.swift */,
+				F715A5D80CB8B5336D07A9C1 /* NativeSyncStoreTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -137,10 +148,13 @@
 		9122F64E5BCC33E70255ABFA /* App */ = {
 			isa = PBXGroup;
 			children = (
+				FAB32E1F5D28C64D07833F39 /* DesktopPairingView.swift */,
+				795B8E92F2D2C73BD3EDD273 /* DesktopSync.swift */,
 				F224189C3C1F5CE1DEF8227A /* Info.plist */,
 				491BC4495112E0611963E7B0 /* NativeDocument.swift */,
 				A6DC1321B977CD8E1D485872 /* NativeLibrary.swift */,
 				DC529D7AEF65D2370E5569A8 /* NativeReader.swift */,
+				9FED5A519FA1A552B705FB7B /* NativeSyncStore.swift */,
 				0EA9A374E29D396A064B2536 /* OriginalDocumentView.swift */,
 				545125AC5212B8DF91A667D2 /* TextFoldNativeApp.swift */,
 			);
@@ -164,6 +178,7 @@
 			);
 			name = TextFoldNative;
 			packageProductDependencies = (
+				B3AE4A52BB16F586BD2184FB /* ZIPFoundation */,
 				F06334E7C64D7668F17AD381 /* TextFoldImport */,
 				78697AA8118C08C3D442FE93 /* TextFoldDuoLayout */,
 				BA17C0C13169CED438BDFFE3 /* TextFoldAnnotations */,
@@ -216,6 +231,7 @@
 			mainGroup = 2D9B24C65245E461F0DC7AFC;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
+				F611C9F8CC481C1CC125ED71 /* XCRemoteSwiftPackageReference "ZIPFoundation" */,
 				B0E985C865D79780FF596596 /* XCLocalSwiftPackageReference "../Annotations" */,
 				B82829D3C6B7D03D4B349DA1 /* XCLocalSwiftPackageReference "../DuoLayout" */,
 				713B96AEAFB3C617DC907552 /* XCLocalSwiftPackageReference "../Import" */,
@@ -255,9 +271,12 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A25457E3463746926EACC282 /* DesktopPairingView.swift in Sources */,
+				9E7647731C2FE765CB4AAD70 /* DesktopSync.swift in Sources */,
 				A0F08C62077164BACE23C7AC /* NativeDocument.swift in Sources */,
 				9CE3FEED814AFA0F1456F1FF /* NativeLibrary.swift in Sources */,
 				B5923601669222A28BAC07EB /* NativeReader.swift in Sources */,
+				CAFD5AEEF426E344BE5F6875 /* NativeSyncStore.swift in Sources */,
 				58DE111498D69F55CD7BF26C /* OriginalDocumentView.swift in Sources */,
 				AFEE6ADE80006B703B710EC3 /* TextFoldNativeApp.swift in Sources */,
 			);
@@ -268,6 +287,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				660B0B33241F65914771A610 /* NativeReaderTests.swift in Sources */,
+				C249FDDFDFBCBF9667CF861F /* NativeSyncStoreTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -384,7 +404,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
@@ -450,7 +470,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -542,6 +562,17 @@
 		};
 /* End XCLocalSwiftPackageReference section */
 
+/* Begin XCRemoteSwiftPackageReference section */
+		F611C9F8CC481C1CC125ED71 /* XCRemoteSwiftPackageReference "ZIPFoundation" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/weichsel/ZIPFoundation.git";
+			requirement = {
+				kind = exactVersion;
+				version = 0.9.21;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
 /* Begin XCSwiftPackageProductDependency section */
 		4D74E3D2F37A5532C2CBE111 /* TextFoldSourcesImport */ = {
 			isa = XCSwiftPackageProductDependency;
@@ -562,6 +593,11 @@
 		B34E64276F34B1C57244E6A2 /* TextFoldNativeBlocks */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = TextFoldNativeBlocks;
+		};
+		B3AE4A52BB16F586BD2184FB /* ZIPFoundation */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F611C9F8CC481C1CC125ED71 /* XCRemoteSwiftPackageReference "ZIPFoundation" */;
+			productName = ZIPFoundation;
 		};
 		BA17C0C13169CED438BDFFE3 /* TextFoldAnnotations */ = {
 			isa = XCSwiftPackageProductDependency;

@@ -14,7 +14,7 @@ struct TextFoldNativeApp: App {
 
 struct NativeLibraryView: View {
     private enum Sheet: String, Identifiable {
-        case link, zotero, settings
+        case link, zotero, settings, desktop
         var id: String { rawValue }
     }
 
@@ -22,6 +22,8 @@ struct NativeLibraryView: View {
     @AppStorage("readerAppearance") private var appearance = "system"
     @AppStorage("readerPanePreference") private var preference = DuoReaderPreference.adaptive.rawValue
     @SceneStorage("openedNativeDocument") private var lastOpened = ""
+    @StateObject private var desktop = DesktopSync()
+    @Environment(\.scenePhase) private var phase
     @State private var library: NativeLibrary?
     @State private var path: [NativeEntry] = []
     @State private var entries: [NativeEntry] = []
@@ -78,6 +80,9 @@ struct NativeLibraryView: View {
                     }
                 }
             }
+            .safeAreaInset(edge: .bottom) {
+                if !desktop.status.isEmpty { Text(desktop.status).font(.footnote).padding(6) }
+            }
             .navigationTitle("TextFold")
             .searchable(text: $query, prompt: "Search library")
             .navigationDestination(for: NativeEntry.self) { entry in
@@ -93,6 +98,8 @@ struct NativeLibraryView: View {
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
+                        Button("Connect desktop", systemImage: "qrcode.viewfinder") { sheet = .desktop }
+                        if desktop.paired { Button("Sync now") { Task { await syncDesktop() } }.disabled(desktop.busy) }
                         Button("Import files or transfer folder", systemImage: "folder") { importing = true }
                         Button("Import link or identifier", systemImage: "link") { sheet = .link }
                         Button("Import from Zotero", systemImage: "books.vertical") { sheet = .zotero }
@@ -104,10 +111,13 @@ struct NativeLibraryView: View {
             }
         }
         .preferredColorScheme(appearance == "dark" ? .dark : appearance == "light" ? .light : nil)
-        .task { await load() }
+        .task { await load(); if path.isEmpty { await syncDesktop() } }
+        .onChange(of: phase) { _, value in
+            if value == .active && path.isEmpty { Task { await syncDesktop() } }
+        }
         .onChange(of: path) { _, value in
             lastOpened = value.last?.id.uuidString ?? ""
-            if value.isEmpty { incomingLink = nil }
+            if value.isEmpty { incomingLink = nil; Task { await syncDesktop() } }
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.data, .folder], allowsMultipleSelection: true) { result in
             Task { await importFiles(result) }
@@ -124,6 +134,11 @@ struct NativeLibraryView: View {
         }
         .sheet(item: $sheet) { sheet in
             switch sheet {
+            case .desktop:
+                DesktopPairingView { raw in
+                    try await desktop.pair(raw)
+                    await syncDesktop()
+                }
             case .settings:
                 NavigationStack {
                     Form {
@@ -191,6 +206,12 @@ struct NativeLibraryView: View {
             }
             Button("Cancel", role: .cancel) {}
         }
+    }
+
+    @MainActor private func syncDesktop() async {
+        guard let library, desktop.paired else { return }
+        await desktop.sync(library)
+        do { entries = try await library.entries() } catch { self.error = error.localizedDescription }
     }
 
     @MainActor private func openLink(_ link: NativeReaderLink) async {

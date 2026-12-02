@@ -7,8 +7,9 @@ settings:
     SWIFT_VERSION: "5.0"
     TARGETED_DEVICE_FAMILY: "1,2"
     MARKETING_VERSION: "0.1.0"
-    CURRENT_PROJECT_VERSION: "2"
+    CURRENT_PROJECT_VERSION: "3"
 packages:
+  ZIPFoundation: { url: https://github.com/weichsel/ZIPFoundation.git, exactVersion: 0.9.21 }
   TextFoldImport: { path: ../Import }
   TextFoldDuoLayout: { path: ../DuoLayout }
   TextFoldAnnotations: { path: ../Annotations }
@@ -23,6 +24,7 @@ targets:
     platform: iOS
     sources: [App, Resources]
     dependencies:
+      - package: ZIPFoundation
       - package: TextFoldImport
       - package: TextFoldDuoLayout
       - package: TextFoldAnnotations
@@ -34,7 +36,11 @@ targets:
     info:
       path: App/Info.plist
       properties:
+        NSCameraUsageDescription: Scan the pairing code on your desktop.
+        NSLocalNetworkUsageDescription: Sync selected documents with your paired desktop on Wi-Fi.
         CFBundleDisplayName: TextFold Native
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleURLTypes:
           - CFBundleURLName: app.textfold.native
             CFBundleURLSchemes: [textfold-native]
