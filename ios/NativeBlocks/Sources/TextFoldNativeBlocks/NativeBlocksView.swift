@@ -38,18 +38,20 @@ public struct TextFoldNativeBlockView: View {
     private let document: TextFoldNativeDocument
     private let tokens: [TextFoldNativeDocument.Token]?
     private let highlights: [(range: ClosedRange<Int>, style: TextFoldHighlight)]
+    private let textSize: CGFloat?
     private let asset: (String) -> Data?
     private let onNavigate: (String) -> Void
 
     public init(
         block: TextFoldNativeDocument.Block, document: TextFoldNativeDocument,
         tokens: [TextFoldNativeDocument.Token]? = nil, highlights: [(range: ClosedRange<Int>, style: TextFoldHighlight)] = [],
-        asset: @escaping (String) -> Data? = { _ in nil }, onNavigate: @escaping (String) -> Void = { _ in }
+        textSize: CGFloat? = nil, asset: @escaping (String) -> Data? = { _ in nil }, onNavigate: @escaping (String) -> Void = { _ in }
     ) {
         self.block = block
         self.document = document
         self.tokens = tokens
         self.highlights = highlights
+        self.textSize = textSize
         self.asset = asset
         self.onNavigate = onNavigate
     }
@@ -87,7 +89,8 @@ public struct TextFoldNativeBlockView: View {
                 let marker = Markup.parse(unit.marker ?? "").map(\.text).joined()
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     if !marker.isEmpty { Text(verbatim: marker).foregroundStyle(.secondary) }
-                    NativeInlineText(runs: document.inline(tokens: tokens ?? unit.toks, unit: unitID, highlights: highlights))
+                    NativeInlineText(runs: document.inline(tokens: tokens ?? unit.toks, unit: unitID, highlights: highlights),
+                                     textSize: textSize)
                 }
                 .padding(.leading, CGFloat(min(8, max(0, unit.depth ?? 0))) * 12)
             }
@@ -174,8 +177,15 @@ struct NativeContentView: View {
 struct NativeInlineText: View {
     let runs: [InlineRun]
     var displayMath = false
+    var textSize: CGFloat?
 
-    @ScaledMetric(relativeTo: .body) private var mathSize = 17.0
+    @ScaledMetric(relativeTo: .body) private var defaultMathSize = 17.0
+
+    private var mathSize: CGFloat { textSize ?? defaultMathSize }
+    private var codeFont: Font {
+        textSize.map { .system(size: $0, design: .monospaced) } ?? .system(.body, design: .monospaced)
+    }
+    private var scriptFont: Font { textSize.map { .system(size: $0 * 0.67, design: .serif) } ?? .caption2 }
     @Environment(\.displayScale) private var displayScale
     @Environment(\.colorScheme) private var colorScheme
 
@@ -228,11 +238,11 @@ struct NativeInlineText: View {
         }
         if run.style.contains(.bold) { text = text.bold() }
         if run.style.contains(.italic) { text = text.italic() }
-        if run.style.contains(.code) { text = text.font(.system(.body, design: .monospaced)) }
+        if run.style.contains(.code) { text = text.font(codeFont) }
         if run.style.contains(.underline) { text = text.underline() }
         if run.style.contains(.strike) { text = text.strikethrough() }
-        if run.style.contains(.superscript) { text = text.font(.caption2).baselineOffset(mathSize * 0.35) }
-        if run.style.contains(.lowered) { text = text.font(.caption2).baselineOffset(-mathSize * 0.2) }
+        if run.style.contains(.superscript) { text = text.font(scriptFont).baselineOffset(mathSize * 0.35) }
+        if run.style.contains(.lowered) { text = text.font(scriptFont).baselineOffset(-mathSize * 0.2) }
         return text
     }
 
@@ -247,7 +257,7 @@ struct NativeInlineText: View {
         }
         var fallback = AttributedString(formula.source)
         fallback.backgroundColor = fill.map { Color(cgColor: $0) }
-        return Text(fallback).font(.system(.body, design: .monospaced))
+        return Text(fallback).font(codeFont)
     }
 }
 

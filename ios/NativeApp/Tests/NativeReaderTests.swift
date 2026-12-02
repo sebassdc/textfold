@@ -8,6 +8,39 @@ import TextFoldIntelligence
 import TextFoldNativeBlocks
 
 final class NativeReaderTests: XCTestCase {
+    func testCondensedPassageBadgesShareTopicRoles() {
+        for level in [ReadingLevel.takeaway, .key, .brief] {
+            XCTAssertEqual(NativePassageRole.badge("result", level: level), NativePassageRole("result"))
+            XCTAssertEqual(NativePassageRole.badge(nil, level: level)?.label, "Context")
+        }
+        XCTAssertEqual(NativePassageRole("limitation").label, "Limitation")
+        XCTAssertEqual(NativePassageRole("unknown"), .context)
+        XCTAssertNil(NativePassageRole.badge("result", level: .topic))
+        XCTAssertNil(NativePassageRole.badge("result", level: .full))
+    }
+
+    func testReaderSpacingPresetsRoundTripInDisplayOrder() {
+        let options = NativeReaderSpacing.allCases
+        XCTAssertEqual(options.compactMap { NativeReaderSpacing(rawValue: $0.rawValue) }, options)
+        XCTAssertEqual(options.map(\.margin), [12, 22, 32])
+        XCTAssertEqual(options.map(\.lineSpacing), [2, 5, 9])
+    }
+
+    @MainActor
+    func testFormattedPassageInlineMathUsesReaderTextSize() throws {
+        let document = try TextFoldNativeDocument(data: richFixture())
+        let block = try XCTUnwrap(document.blocks.first { $0.unitID == "p-a58ec398" })
+        let tokens = [TextFoldNativeDocument.Token(text: nil, atomID: nil, tex: "x^2", font: nil, spaceAfter: false)]
+
+        func renderHeight(textSize: CGFloat) throws -> Int {
+            let view = TextFoldNativeBlockView(block: block, document: document, tokens: tokens, textSize: textSize)
+                .font(.system(size: 18))
+            return try XCTUnwrap(ImageRenderer(content: view).cgImage).height
+        }
+
+        XCTAssertGreaterThan(try renderHeight(textSize: 30), try renderHeight(textSize: 14))
+    }
+
     @MainActor
     func testNativeHighlightDrawsTextAndInlineMath() throws {
         let document = try TextFoldNativeDocument(data: richFixture())

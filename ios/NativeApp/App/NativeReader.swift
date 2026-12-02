@@ -37,7 +37,7 @@ struct NativeReaderHost: View {
 
 struct NativeReader: View {
     private enum Sheet: String, Identifiable {
-        case outline, search, original, intelligence
+        case outline, search, original, intelligence, appearance
         var id: String { rawValue }
     }
 
@@ -78,7 +78,11 @@ struct NativeReader: View {
     @State private var retainPinchAnchor = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    @AppStorage("native.readerMargins") private var readerMargins = NativeReaderSpacing.standard
+    @AppStorage("native.readerLineSpacing") private var readerLineSpacing = NativeReaderSpacing.standard
     @ScaledMetric(relativeTo: .body) private var baseSize = 18
+
+    private var passageTextSize: CGFloat { baseSize * reading.scale }
 
     init(library: NativeLibrary, opened: OpenDocument, settings: ModelSettings, keychain: ProviderKeychain,
          preference: DuoReaderPreference, incomingLink: NativeReaderLink?) {
@@ -118,7 +122,13 @@ struct NativeReader: View {
         .navigationTitle(opened.entry.displayTitle)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) { readerTools }
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button { sheet = .appearance } label: {
+                    Image(systemName: "textformat.size")
+                }
+                .accessibilityLabel("Reader appearance")
+                readerTools
+            }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { controls }
         .sheet(item: $sheet) { item in
@@ -209,7 +219,7 @@ struct NativeReader: View {
                 }
             }
             .scrollTargetLayout()
-            .padding(.horizontal, 22)
+            .padding(.horizontal, readerMargins.margin)
             .padding(.vertical, 28)
             .frame(maxWidth: 760)
             .frame(maxWidth: .infinity)
@@ -325,7 +335,7 @@ struct NativeReader: View {
             }
             return value
         }
-        return Group {
+        let prose = Group {
             if let override = generatedText(unit, at: level) {
                 let marks = notes.compactMap { note -> (NSRange, TextFoldHighlight)? in
                     guard let span = note.generatedHighlight(in: override, level: level, language: language, unitID: unit.id),
@@ -338,8 +348,7 @@ struct NativeReader: View {
                     TextFoldNativeDocument.Token(text: $0.t, atomID: $0.a, tex: $0.x, font: $0.f, spaceAfter: $0.spaceAfter)
                 }
                 TextFoldNativeBlockView(block: block, document: opened.richBlocks, tokens: tokens,
-                                        highlights: highlights, asset: localAsset, onNavigate: jump)
-                    .lineSpacing(5)
+                                        highlights: highlights, textSize: passageTextSize, asset: localAsset, onNavigate: jump)
             } else {
                 let words = visible.map { document.tokenText($0) + ($0.spaceAfter ? " " : "") }
                 let raw = words.joined()
@@ -357,8 +366,25 @@ struct NativeReader: View {
                 Text(attributed(passage, marks: marks))
             }
         }
-        .font(.system(size: baseSize * reading.scale, design: .serif))
+        .font(.system(size: passageTextSize, design: .serif))
+        .lineSpacing(readerLineSpacing.lineSpacing * passageTextSize / 18)
         .textSelection(.enabled)
+
+        return VStack(alignment: .leading, spacing: 5) {
+            if let role = NativePassageRole.badge(unit.lad?.role, level: level) {
+                Label {
+                    Text(role.label)
+                } icon: {
+                    Image(systemName: "circle.fill").foregroundStyle(role.color)
+                }
+                    .font(.caption.weight(.medium))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(role.color.opacity(0.13), in: Capsule())
+                    .accessibilityLabel("Passage role: \(role.label)")
+            }
+            prose
+        }
     }
 
     @ViewBuilder private var unitActions: some View {
@@ -414,11 +440,6 @@ struct NativeReader: View {
                         Text(Locale.current.localizedString(forIdentifier: code) ?? code).tag(code)
                     }
                 }
-            }
-            Menu("Text size", systemImage: "textformat.size") {
-                Button("Larger text", systemImage: "plus.magnifyingglass") { reading.scale = min(1.65, reading.scale + 0.1) }
-                Button("Smaller text", systemImage: "minus.magnifyingglass") { reading.scale = max(0.75, reading.scale - 0.1) }
-                Button("Reset text size", systemImage: "arrow.counterclockwise") { reading.scale = 1 }
             }
             Button("Fold, Translate, or Ask", systemImage: "sparkles") { showIntelligence() }
             Button("Fold or translate entire document", systemImage: "doc.text") {
@@ -523,6 +544,22 @@ struct NativeReader: View {
 
     @ViewBuilder private func sheetContent(_ item: Sheet) -> some View {
         switch item {
+        case .appearance:
+            Form {
+                Stepper(value: $reading.scale, in: 0.75...1.65, step: 0.1) {
+                    LabeledContent("Text size", value: reading.scale.formatted(.percent.precision(.fractionLength(0))))
+                }
+                .accessibilityLabel("Text size")
+                .accessibilityValue(reading.scale.formatted(.percent.precision(.fractionLength(0))))
+                Button("Reset text size") { reading.scale = 1 }
+                Picker("Margins", selection: $readerMargins) {
+                    ForEach(NativeReaderSpacing.allCases, id: \.self) { Text($0.label).tag($0) }
+                }
+                Picker("Line spacing", selection: $readerLineSpacing) {
+                    ForEach(NativeReaderSpacing.allCases, id: \.self) { Text($0.label).tag($0) }
+                }
+            }
+            .navigationTitle("Reader Appearance")
         case .outline:
             List(document.chunks) { section in
                 Button(section.title.isEmpty ? "Introduction" : section.title) {
@@ -1122,7 +1159,8 @@ private struct NativeTopicView: View {
     }
 
     func tag(_ id: String, _ node: NativeTopics.Node) -> some View {
-        let color = Self.roleColor(node.role)
+        let role = NativePassageRole(node.role)
+        let color = role.color
         return HStack(spacing: 0) {
             Button { onOpen(id) } label: {
                 HStack(spacing: 8) {
@@ -1134,7 +1172,7 @@ private struct NativeTopicView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityHint(node.role.map { "\($0.capitalized). Opens the passage at Key." } ?? "Opens the passage at Key.")
+            .accessibilityHint("\(role.label). Opens the passage at Key.")
             if let links = topics.links[id], !links.isEmpty {
                 Menu {
                     ForEach(links, id: \.self) { link in
@@ -1156,16 +1194,56 @@ private struct NativeTopicView: View {
         .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(color.opacity(0.4)).allowsHitTesting(false) }
     }
 
-    private static func roleColor(_ role: String?) -> Color {
-        let rgb: UInt32 = switch role {
-        case "gap": 0xD9822B
-        case "claim": 0x6B5CE7
-        case "method": 0x3B82C4
-        case "setup": 0x7C8BA1
-        case "result": 0x2E9E6A
-        case "analysis": 0x0F8B8D
-        case "limitation": 0xC2453D
-        default: 0xA39C93
+}
+
+enum NativeReaderSpacing: String, CaseIterable {
+    case compact, standard, wide
+
+    var label: String { rawValue.capitalized }
+
+    var margin: CGFloat {
+        switch self {
+        case .compact: 12
+        case .standard: 22
+        case .wide: 32
+        }
+    }
+
+    var lineSpacing: CGFloat {
+        switch self {
+        case .compact: 2
+        case .standard: 5
+        case .wide: 9
+        }
+    }
+}
+
+enum NativePassageRole: String {
+    case context, gap, claim, method, setup, result, analysis, limitation
+
+    init(_ role: String?) {
+        self = role.flatMap(Self.init(rawValue:)) ?? .context
+    }
+
+    static func badge(_ role: String?, level: ReadingLevel) -> Self? {
+        switch level {
+        case .takeaway, .key, .brief: Self(role)
+        case .topic, .full: nil
+        }
+    }
+
+    var label: String { rawValue.capitalized }
+
+    var color: Color {
+        let rgb: UInt32 = switch self {
+        case .context: 0xA39C93
+        case .gap: 0xD9822B
+        case .claim: 0x6B5CE7
+        case .method: 0x3B82C4
+        case .setup: 0x7C8BA1
+        case .result: 0x2E9E6A
+        case .analysis: 0x0F8B8D
+        case .limitation: 0xC2453D
         }
         return Color(red: Double(rgb >> 16) / 255, green: Double((rgb >> 8) & 255) / 255, blue: Double(rgb & 255) / 255)
     }
