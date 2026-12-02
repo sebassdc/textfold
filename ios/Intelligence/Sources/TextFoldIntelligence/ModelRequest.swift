@@ -31,8 +31,38 @@ public protocol ModelProvider: Sendable {
     func generate(_ request: ModelRequest) async throws -> Data
 }
 
-@Generable
 struct FoldReply: Decodable {
+    var topic: String
+    var takeaway: String
+    var reason: String
+    var evidence: [Int]
+}
+
+struct TranslationReply: Decodable {
+    struct Sentence: Decodable {
+        var number: Int
+        var text: String
+    }
+
+    struct Fold: Decodable {
+        var topic: String
+        var takeaway: String
+        var reason: String
+    }
+
+    var sentences: [Sentence]
+    var fold: Fold?
+}
+
+struct AskReply: Decodable {
+    var answered: Bool
+    var answer: String
+    var evidence: [Int]
+}
+
+@available(iOS 27.0, macOS 27.0, *)
+@Generable
+private struct AppleFoldReply {
     @Guide(description: "A noun phrase copied exactly from the takeaway")
     var topic: String
     @Guide(description: "One sentence with the main point")
@@ -43,8 +73,9 @@ struct FoldReply: Decodable {
     var evidence: [Int]
 }
 
+@available(iOS 27.0, macOS 27.0, *)
 @Generable
-struct TranslationReply: Decodable {
+private struct AppleTranslationReply {
     @Generable
     struct Sentence: Decodable {
         var number: Int
@@ -64,8 +95,9 @@ struct TranslationReply: Decodable {
     var fold: Fold?
 }
 
+@available(iOS 27.0, macOS 27.0, *)
 @Generable
-struct AskReply: Decodable {
+private struct AppleAskReply {
     @Guide(description: "True only if the selected source supports the answer")
     var answered: Bool
     var answer: String
@@ -74,11 +106,12 @@ struct AskReply: Decodable {
 }
 
 extension ModelRequest.Operation {
+    @available(iOS 27.0, macOS 27.0, *)
     var schema: GenerationSchema {
         switch self {
-        case .fold: FoldReply.generationSchema
-        case .translate: TranslationReply.generationSchema
-        case .ask: AskReply.generationSchema
+        case .fold: AppleFoldReply.generationSchema
+        case .translate: AppleTranslationReply.generationSchema
+        case .ask: AppleAskReply.generationSchema
         }
     }
 

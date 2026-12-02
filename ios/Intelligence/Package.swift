@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "TextFoldIntelligence",
-    platforms: [.iOS("27.0"), .macOS("27.0")],
+    platforms: [.iOS(.v17), .macOS(.v14)],
     products: [.library(name: "TextFoldIntelligence", targets: ["TextFoldIntelligence"])],
     targets: [
         .target(name: "TextFoldIntelligence"),

@@ -8,7 +8,10 @@ public struct AppleModelProvider: ModelProvider {
     public init() {}
 
     public var unavailableReason: String? {
-        switch SystemLanguageModel.default.availability {
+        guard #available(iOS 27.0, macOS 27.0, *) else {
+            return "Apple Intelligence requires a newer operating system. Choose another model."
+        }
+        return switch SystemLanguageModel.default.availability {
         case .available:
             nil
         case .unavailable(.deviceNotEligible):
@@ -27,6 +30,9 @@ public struct AppleModelProvider: ModelProvider {
             throw IntelligenceError.modelUnavailable(unavailableReason)
         }
 
+        guard #available(iOS 27.0, macOS 27.0, *) else {
+            throw IntelligenceError.modelUnavailable("Apple Intelligence requires a newer operating system.")
+        }
         let session = LanguageModelSession(instructions: Instructions(request.instructions))
         do {
             let response = try await session.respond(
