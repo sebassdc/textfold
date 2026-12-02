@@ -492,10 +492,10 @@ final class NativeReaderTests: XCTestCase {
                 stage = 1
                 initial.fulfill()
             } else if let expectedY, abs(second.minY + expectedFraction * second.height - expectedY) < 1 {
-                if stage == 1, first.height == 180, second.height == 70 {
+                if stage == 1, abs(first.height - 180) < 0.000001, abs(second.height - 70) < 0.000001 {
                     stage = 2
                     expanded.fulfill()
-                } else if stage == 2, first.height == 80, second.height == 40 {
+                } else if stage == 2, abs(first.height - 80) < 0.000001, abs(second.height - 40) < 0.000001 {
                     stage = 3
                     reversed.fulfill()
                 }
