@@ -36,7 +36,7 @@ enum PortableTextFoldDocument {
                     throw NativeError.invalidDocument
                 }
                 let brief = raw["brief"] as? [String] ?? evidence.map { sentences[$0] }
-                guard brief == evidence.map { sentences[$0] },
+                guard brief == evidence.map({ sentences[$0] }),
                       let takeaway = raw["takeaway"] as? String,
                       let key = raw["key"] as? String,
                       let topic = raw["topic"] as? String else { throw NativeError.invalidDocument }

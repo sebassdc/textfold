@@ -17,6 +17,7 @@
 		660B0B33241F65914771A610 /* NativeReaderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3CCCFD60D9C29FDFE2477C2 /* NativeReaderTests.swift */; };
 		810936EB53B22DE5E332A1A0 /* ReadingWordMorph.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3FCB25A54D57C941CA1C043E /* ReadingWordMorph.swift */; };
 		88AEB7ABCD7EB8DD0DDC290F /* TextFoldTransfer in Frameworks */ = {isa = PBXBuildFile; productRef = C5F639030075F4CD780C5386 /* TextFoldTransfer */; };
+		8CD673EFFD5E409528803F11 /* TopicOverview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 121D47C2F8BF3BA397E228F6 /* TopicOverview.swift */; };
 		9CE3FEED814AFA0F1456F1FF /* NativeLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6DC1321B977CD8E1D485872 /* NativeLibrary.swift */; };
 		9E7647731C2FE765CB4AAD70 /* DesktopSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = 795B8E92F2D2C73BD3EDD273 /* DesktopSync.swift */; };
 		A0F08C62077164BACE23C7AC /* NativeDocument.swift in Sources */ = {isa = PBXBuildFile; fileRef = 491BC4495112E0611963E7B0 /* NativeDocument.swift */; };
@@ -28,6 +29,7 @@
 		BE555AF1D8B3FCD0AEED2C46 /* TextFoldAnnotations in Frameworks */ = {isa = PBXBuildFile; productRef = BA17C0C13169CED438BDFFE3 /* TextFoldAnnotations */; };
 		C249FDDFDFBCBF9667CF861F /* NativeSyncStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F715A5D80CB8B5336D07A9C1 /* NativeSyncStoreTests.swift */; };
 		CAFD5AEEF426E344BE5F6875 /* NativeSyncStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FED5A519FA1A552B705FB7B /* NativeSyncStore.swift */; };
+		D1C3402E788761D9B64383DA /* ReadingGesture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 602CDEEDCF70244A6F0CCA4C /* ReadingGesture.swift */; };
 		D2AE9DA1EB83BCEBA8456C30 /* TextFoldNativeBlocks in Frameworks */ = {isa = PBXBuildFile; productRef = B34E64276F34B1C57244E6A2 /* TextFoldNativeBlocks */; };
 		D3D3AEA33E54C7120B9796C0 /* example-rich.json in Resources */ = {isa = PBXBuildFile; fileRef = 7D2D385F1F171EFDE0EF7835 /* example-rich.json */; };
 		D8FBDF0503868CE364E6E2B0 /* TextFoldImport in Frameworks */ = {isa = PBXBuildFile; productRef = F06334E7C64D7668F17AD381 /* TextFoldImport */; };
@@ -47,6 +49,7 @@
 
 /* Begin PBXFileReference section */
 		0EA9A374E29D396A064B2536 /* OriginalDocumentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OriginalDocumentView.swift; sourceTree = "<group>"; };
+		121D47C2F8BF3BA397E228F6 /* TopicOverview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TopicOverview.swift; sourceTree = "<group>"; };
 		12678762618AEBBAB28C1FEC /* TextFoldNative.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = TextFoldNative.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		134B942D9D040D4D95E0FEF6 /* ReadingWordMorphTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadingWordMorphTests.swift; sourceTree = "<group>"; };
 		19AD41AC5BE6FC22BDE02283 /* Transfer */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Transfer; path = ../Transfer; sourceTree = SOURCE_ROOT; };
@@ -56,6 +59,7 @@
 		491BC4495112E0611963E7B0 /* NativeDocument.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeDocument.swift; sourceTree = "<group>"; };
 		545125AC5212B8DF91A667D2 /* TextFoldNativeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextFoldNativeApp.swift; sourceTree = "<group>"; };
 		567C707158FEAF15DCA6C149 /* SourcesImport */ = {isa = PBXFileReference; lastKnownFileType = folder; name = SourcesImport; path = ../SourcesImport; sourceTree = SOURCE_ROOT; };
+		602CDEEDCF70244A6F0CCA4C /* ReadingGesture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadingGesture.swift; sourceTree = "<group>"; };
 		6073FB39524186E646EF0389 /* Annotations */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Annotations; path = ../Annotations; sourceTree = SOURCE_ROOT; };
 		68A4B44544BE68E4D9D2444D /* NativeBlocks */ = {isa = PBXFileReference; lastKnownFileType = folder; name = NativeBlocks; path = ../NativeBlocks; sourceTree = SOURCE_ROOT; };
 		6E4D2FC57A362042C9A95C90 /* example.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = example.md; sourceTree = "<group>"; };
@@ -164,8 +168,10 @@
 				9FED5A519FA1A552B705FB7B /* NativeSyncStore.swift */,
 				0EA9A374E29D396A064B2536 /* OriginalDocumentView.swift */,
 				8F8854222490F013AB2E7CB4 /* PortableTextFoldDocument.swift */,
+				602CDEEDCF70244A6F0CCA4C /* ReadingGesture.swift */,
 				3FCB25A54D57C941CA1C043E /* ReadingWordMorph.swift */,
 				545125AC5212B8DF91A667D2 /* TextFoldNativeApp.swift */,
+				121D47C2F8BF3BA397E228F6 /* TopicOverview.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -288,8 +294,10 @@
 				CAFD5AEEF426E344BE5F6875 /* NativeSyncStore.swift in Sources */,
 				58DE111498D69F55CD7BF26C /* OriginalDocumentView.swift in Sources */,
 				E7D40A9DB6EA58CF2FBC5E0D /* PortableTextFoldDocument.swift in Sources */,
+				D1C3402E788761D9B64383DA /* ReadingGesture.swift in Sources */,
 				810936EB53B22DE5E332A1A0 /* ReadingWordMorph.swift in Sources */,
 				AFEE6ADE80006B703B710EC3 /* TextFoldNativeApp.swift in Sources */,
+				8CD673EFFD5E409528803F11 /* TopicOverview.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
