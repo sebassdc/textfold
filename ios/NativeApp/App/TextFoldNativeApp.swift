@@ -14,7 +14,7 @@ struct TextFoldNativeApp: App {
 
 struct NativeLibraryView: View {
     private enum Sheet: String, Identifiable {
-        case link, zotero, settings, desktop
+        case link, zotero, settings, desktop, trash
         var id: String { rawValue }
     }
 
@@ -28,6 +28,7 @@ struct NativeLibraryView: View {
     @State private var path: [NativeEntry] = []
     @State private var entries: [NativeEntry] = []
     @State private var sheet: Sheet?
+    @State private var trash: [NativeEntry] = []
     @State private var importing = false
     @State private var working = false
     @State private var query = ""
@@ -72,7 +73,11 @@ struct NativeLibraryView: View {
                         }
                         .padding(.vertical, 5)
                     }
+                    .swipeActions {
+                        Button("Trash", systemImage: "trash", role: .destructive) { trashEntry(entry) }
+                    }
                     .contextMenu {
+                        Button("Move to Trash", systemImage: "trash", role: .destructive) { trashEntry(entry) }
                         Button("Rename", systemImage: "pencil") {
                             newName = entry.displayTitle
                             renameTarget = entry
@@ -94,6 +99,12 @@ struct NativeLibraryView: View {
             }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
+                    Button("Trash", systemImage: "trash") {
+                        Task {
+                            do { trash = try await library?.entries(inTrash: true) ?? []; sheet = .trash }
+                            catch { self.error = error.localizedDescription }
+                        }
+                    }
                     Button("Settings", systemImage: "gearshape") { sheet = .settings }
                 }
                 ToolbarItem(placement: .primaryAction) {
@@ -134,6 +145,19 @@ struct NativeLibraryView: View {
         }
         .sheet(item: $sheet) { sheet in
             switch sheet {
+            case .trash:
+                NavigationStack {
+                    List(trash) { entry in
+                        HStack {
+                            Text(entry.displayTitle)
+                            Spacer()
+                            Button("Restore") { trashEntry(entry, remove: false) }
+                        }
+                    }
+                    .overlay { if trash.isEmpty { ContentUnavailableView("Trash is empty", systemImage: "trash") } }
+                    .navigationTitle("Trash")
+                    .toolbar { Button("Done") { self.sheet = nil } }
+                }
             case .desktop:
                 DesktopPairingView { raw in
                     try await desktop.pair(raw)
@@ -237,6 +261,17 @@ struct NativeLibraryView: View {
         }
         incomingLink = link
         path = [entry]
+    }
+
+    private func trashEntry(_ entry: NativeEntry, remove: Bool = true) {
+        guard let library else { return }
+        Task {
+            do {
+                try await library.setTrashed(entry.id, remove)
+                entries = try await library.entries()
+                trash = try await library.entries(inTrash: true)
+            } catch { self.error = error.localizedDescription }
+        }
     }
 
     @MainActor private func load() async {

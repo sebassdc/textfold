@@ -137,7 +137,8 @@ private final class PinnedDesktop: NSObject, URLSessionDelegate, URLSessionTaskD
             try check(response)
             let items = try JSONDecoder().decode(Listing.self, from: data).documents
             var failures: [String] = []
-            for item in items {
+            let removed = Set(try await library.entries(inTrash: true).filter { $0.syncDesktop == peer.pin }.map(\.documentID))
+            for item in items where !removed.contains(item.id) {
                 do {
                     guard !item.id.isEmpty, ![".", ".."].contains(item.id), !item.id.contains("/") else {
                         throw DesktopSyncError("Desktop sent an invalid document ID.")
@@ -168,7 +169,7 @@ private final class PinnedDesktop: NSObject, URLSessionDelegate, URLSessionTaskD
                     }
                 } catch { failures.append("\(item.id): \(error.localizedDescription)") }
             }
-            status = failures.isEmpty ? "Synced \(items.count) shared documents." : failures.joined(separator: "\n")
+            status = failures.isEmpty ? "Synced \(items.filter { !removed.contains($0.id) }.count) shared documents." : failures.joined(separator: "\n")
         } catch { status = "Sync paused. \(error.localizedDescription)" }
     }
 }

@@ -33,6 +33,7 @@ extension NativeLibrary {
     }
 
     func syncImport(desktop: String, document: String, zip: URL, acknowledgedEdits: Data? = nil) async throws {
+        if try entries(inTrash: true).contains(where: { $0.syncDesktop == desktop && $0.documentID == document }) { return }
         let fm = FileManager.default
         let stage = root.appending(path: ".sync-" + UUID().uuidString)
         try fm.createDirectory(at: stage, withIntermediateDirectories: false)
@@ -97,7 +98,7 @@ extension NativeLibrary {
             try fm.moveItem(at: initial, to: dir)
         }
         if let oldID = previous?.bundleID, oldID != bundle.id,
-           !(try entries()).contains(where: { $0.bundleID == oldID }) {
+           !(try (entries() + entries(inTrash: true))).contains(where: { $0.bundleID == oldID }) {
             try? fm.removeItem(at: bundles.appending(path: oldID))
         }
     }

@@ -6,6 +6,23 @@ import ZIPFoundation
 @testable import TextFoldNative
 
 final class NativeSyncStoreTests: XCTestCase {
+    func testTrashedExampleStaysHiddenAfterReopenAndCanBeRestored() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let library = try NativeLibrary(root: folder)
+        let original = try await library.example()
+        try await library.setTrashed(original.id, true)
+        let reopened = try NativeLibrary(root: folder)
+        _ = try await reopened.example()
+        let active = try await reopened.entries()
+        let hidden = try await reopened.entries(inTrash: true)
+        XCTAssertTrue(active.isEmpty)
+        XCTAssertEqual(hidden.map(\.id), [original.id])
+        try await reopened.setTrashed(original.id, false)
+        let restored = try await reopened.entries()
+        XCTAssertEqual(restored.map(\.id), [original.id])
+    }
+
     func testIncomingRevisionsKeepEntryAndOfflineEditsMadeDuringUpload() async throws {
         let fm = FileManager.default
         let temp = fm.temporaryDirectory.appending(path: UUID().uuidString)
@@ -57,6 +74,16 @@ final class NativeSyncStoreTests: XCTestCase {
         let loadedEntries = try await reloaded.entries()
         XCTAssertEqual(loadedEntries.map(\.id), [original.id])
         XCTAssertEqual(loadedEntries.first?.revision, String(repeating:"2", count:64))
+        try await reloaded.setTrashed(original.id, true)
+        try await reloaded.syncImport(desktop: desktop, document: id, zip: secondZip)
+        let visible = try await reloaded.entries()
+        let outgoing = try await reloaded.syncEdits(desktop: desktop, document: id)
+        XCTAssertTrue(visible.isEmpty)
+        XCTAssertNil(outgoing)
+        try await reloaded.setTrashed(original.id, false)
+        let recovered = try await reloaded.open(original.id)
+        let recoveredNotes = try await recovered.notes.load()
+        XCTAssertEqual(recoveredNotes.notes.first?.text, "Written during upload")
     }
 
     func testConflictingEditsPreserveBothVersions() throws {

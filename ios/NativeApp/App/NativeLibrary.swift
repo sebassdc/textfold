@@ -58,15 +58,31 @@ actor NativeLibrary {
         return try NativeLibrary(root: support.appendingPathComponent("TextFold Native", isDirectory: true))
     }
 
-    func entries() throws -> [NativeEntry] {
+    func entries(inTrash: Bool = false) throws -> [NativeEntry] {
         let directories = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil,
                                                                        options: .skipsHiddenFiles)
-        return try directories.filter { UUID(uuidString: $0.lastPathComponent) != nil }.map { url in
+        return try directories.filter { folder in
+            UUID(uuidString: folder.lastPathComponent) != nil &&
+            FileManager.default.fileExists(atPath: folder.appendingPathComponent(".trashed").path) == inTrash
+        }.map { url in
             try read(NativeEntry.self, from: url.appendingPathComponent("entry.json"))
         }.sorted { $0.importedAt > $1.importedAt }
     }
 
+    func setTrashed(_ id: UUID, _ trashed: Bool) throws {
+        let marker = directory(id).appendingPathComponent(".trashed")
+        guard FileManager.default.fileExists(atPath: directory(id).appendingPathComponent("entry.json").path) else {
+            throw NativeError.missingDocument
+        }
+        if trashed {
+            try Data().write(to: marker, options: .atomic)
+        } else if FileManager.default.fileExists(atPath: marker.path) {
+            try FileManager.default.removeItem(at: marker)
+        }
+    }
+
     func example() throws -> NativeEntry {
+        if let hidden = try entries(inTrash: true).first(where: { $0.isExample == true }) { return hidden }
         if let example = try entries().first(where: { $0.isExample == true }) { return example }
         guard let rich = Bundle.main.url(forResource: "example-rich", withExtension: "json"),
               let source = Bundle.main.url(forResource: "example", withExtension: "md") else {
