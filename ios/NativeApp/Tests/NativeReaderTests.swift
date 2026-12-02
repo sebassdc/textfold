@@ -75,7 +75,12 @@ final class NativeReaderTests: XCTestCase {
         try await library.save(NativeReadingState(folds: [id: fold], translations: ["fr": [id: translation]]),
                                for: entry.id)
         let url = root.appendingPathComponent("study.json")
-        try await library.richExport(entry.id).write(to: url)
+        let exported = try await library.richExport(entry.id)
+        try exported.write(to: url)
+        let fixture = XCTAttachment(data: exported, uniformTypeIdentifier: "public.json")
+        fixture.name = "native-generated-layers.json"
+        fixture.lifetime = .keepAlways
+        add(fixture)
 
         let target = try NativeLibrary(root: root.appendingPathComponent("target"))
         let imported = try await target.importFile(url)

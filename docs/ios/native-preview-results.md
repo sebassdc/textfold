@@ -14,3 +14,7 @@
 ## Remaining acceptance work
 
 Exercise note creation, editing, keyboard use, and reading position across fold transitions and relaunches. Verify PDF location mapping with a real desktop transfer. Test generated and translated layers across export and reimport, opt-in model requests, authenticated Zotero, and the remaining [feature matrix](reader-matrix.md) on the native app. The release is a preview and has no blanket desktop parity signoff.
+
+## Generated layer interchange after preview 1
+
+The native iPhone simulator test exported a two-sentence Markdown document with generated English levels, French translation and an inline variable. The test saves the exact export as an XCTest attachment. Passing that JSON into the desktop static HTML exporter and opening the resulting local file in desktop Chrome exercised the production reader controls. The expected passage text appeared at all five levels in both languages. Brief showed the cited second sentence, Full restored both sentences, and the variable rendered at both levels. The section heading stayed in English. This check used deterministic model responses and covers the static reader. Opening the JSON through the installed Electron library is still unverified.
