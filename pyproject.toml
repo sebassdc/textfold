@@ -20,6 +20,7 @@ classifiers = [
 ]
 dependencies = [
     "beautifulsoup4",
+    "cryptography>=41",
     "lxml",
     "Pillow",
     "markdown-it-py",

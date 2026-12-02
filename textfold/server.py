@@ -665,7 +665,7 @@ def addressed_here(host):
     return bool(m) and m.group(1) in LOCAL_NAMES
 
 
-def make_handler(jobs):
+def make_handler(jobs, phone_sync=None):
     class Handler(BaseHTTPRequestHandler):
         def send(self, code, body, ctype="application/json; charset=utf-8", cache="no-store"):
             data = body if isinstance(body, bytes) else body.encode("utf-8")
@@ -687,6 +687,8 @@ def make_handler(jobs):
                 return self.json({"error": "misdirected"}, 421)
             u = urlparse(self.path)
             try:
+                if phone_sync is not None and u.path == "/api/phone-sync":
+                    return self.json(phone_sync.status())
                 if u.path == "/":
                     return self.send(200, landing_page(jobs), "text/html; charset=utf-8")
                 if u.path == "/notes":
@@ -864,6 +866,11 @@ def make_handler(jobs):
                 if size > 12_000_000:   # a Markdown file is far smaller; this is a request gone wrong
                     return self.json({"error": "too-large"}, 413)
                 body = json.loads(self.rfile.read(size) or b"{}")
+                if phone_sync is not None and u.path == "/api/phone-sync":
+                    try:
+                        return self.json(phone_sync.admin(body))
+                    except (ValueError, OSError) as error:
+                        return self.json({"error": str(error)}, 400)
                 s = models.load_settings()
                 if u.path == "/api/storage":
                     try:
@@ -1293,7 +1300,9 @@ def serve(port=3017):
     # look for the agents on this computer while the server comes up, and erase what was deleted 30 days ago
     threading.Thread(target=agents.scan, kwargs={"log": print}, daemon=True).start()
     threading.Thread(target=store.empty_trash, daemon=True).start()
-    httpd = ThreadingHTTPServer(("127.0.0.1", port), make_handler(jobs))
+    from .phone_sync import PhoneSync
+    phone_sync = PhoneSync(store.library_root() / "phone-sync")
+    httpd = ThreadingHTTPServer(("127.0.0.1", port), make_handler(jobs, phone_sync))
     port = httpd.server_address[1]   # (the one given, or the free one the system chose for 0)
 
     def killed(signum, frame):
@@ -1311,6 +1320,7 @@ def serve(port=3017):
     except KeyboardInterrupt:
         pass
     finally:
+        phone_sync.stop()
         withdraw(f)
         for stop in list(jobs.stops.values()):   # (^C: the agents' calls under way end too, and Python's exit need not wait for them)
             stop.set()

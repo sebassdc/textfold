@@ -1,4 +1,5 @@
 beautifulsoup4
+cryptography>=41
 lxml
 Pillow
 # Markdown files: the parser with its tables, footnotes and math, and LaTeX to MathML
