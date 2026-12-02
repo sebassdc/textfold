@@ -160,6 +160,42 @@ final class NativeReaderTests: XCTestCase {
         XCTAssertFalse(location.boxes?.isEmpty ?? true)
     }
 
+    func testAnnotationNavigationResolvesRenderedRowsAndValidSourceSentences() throws {
+        let document = try fixture()
+        let unit = try XCTUnwrap(document.units["p-a58ec398"])
+        let section = try XCTUnwrap(unit.chunk)
+        let equations: Set<String> = ["equation"]
+        func resolve(_ anchor: NoteAnchor) -> NativeReader.AnnotationDestination? {
+            NativeReader.destination(for: anchor, in: document, equationIDs: equations, sectionIDs: [section])
+        }
+
+        XCTAssertEqual(resolve(.paper(language: "en", level: 4)),
+                       .init(row: NativeReader.paperAnchor, unit: nil))
+        XCTAssertEqual(resolve(.init(section: section, language: "en")), .init(row: section, unit: unit.id))
+        XCTAssertEqual(resolve(.init(unit: unit.id, language: "en", sentences: [99, 1], equation: "equation")),
+                       .init(row: "equation", unit: unit.id, sentence: 1))
+        XCTAssertEqual(resolve(.init(unit: unit.id, language: "en", sentences: [99], equation: "missing")),
+                       .init(row: unit.id, unit: unit.id))
+        XCTAssertNil(resolve(.init(unit: "missing", language: "en")))
+
+        let lost = NoteAnchor(fields: ["unit": .string(unit.id), "sents": .array([.number(1)]),
+                                      "eq": .string("equation"), "lost": .object(["unit": .string("old")])])
+        XCTAssertEqual(resolve(lost), .init(row: unit.id, unit: unit.id))
+    }
+
+    func testAnnotationMarksDescribeNotesHighlightsAndSavedQuestions() throws {
+        let document = try fixture()
+        let embedded = try XCTUnwrap(document.notes?.first)
+        XCTAssertTrue(NativeReader.annotationDescription(embedded).contains(embedded.text))
+
+        let highlight = Annotation(kind: .highlight,
+                                   anchor: .init(language: "en", quote: .init(exact: "Selected words")))
+        XCTAssertEqual(NativeReader.annotationDescription(highlight), "Highlight. Selected words")
+        let ask = Annotation(kind: .ask, anchor: .paper(language: "en", level: 4),
+                             turns: [.init(fields: ["q": .string("What changed?")])])
+        XCTAssertEqual(NativeReader.annotationDescription(ask), "Saved question. What changed?")
+    }
+
     func testPinchStepsClampToReadingLevels() {
         XCTAssertEqual(ReadingLevel.key.zoomed(by: 0.7), .takeaway)
         XCTAssertEqual(ReadingLevel.key.zoomed(by: 1.4), .brief)

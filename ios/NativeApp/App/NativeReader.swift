@@ -57,8 +57,10 @@ struct NativeReader: View {
     @State private var originalTab = false
     @State private var sheet: Sheet?
     @State private var search = ""
-    @State private var selection: String?
-    @State private var scrollTarget: String?
+    @State private var position = ScrollPosition(idType: String.self)
+    @State private var annotationsByAnchor: [String: [Annotation]] = [:]
+    @State private var activeNoteID: String?
+    @State private var editingNote: Annotation?
     @State private var saveTask: Task<Void, Never>?
     @State private var noteDraft: NoteAnchor?
     @State private var focusedAsk: Annotation?
@@ -127,6 +129,11 @@ struct NativeReader: View {
                 }
             }
         }
+        .sheet(item: $editingNote) { note in
+            NavigationStack {
+                AnnotationEditor(store: opened.notes, editing: note) { _ in refreshNotes += 1 }
+            }
+        }
         .fileExporter(isPresented: $exporting, document: exported, contentType: exported?.type ?? .data,
                       defaultFilename: exported?.name) { result in
             if case .failure(let error) = result { self.error = error.localizedDescription }
@@ -138,52 +145,63 @@ struct NativeReader: View {
             Task { await importNotes(result) }
         }
         .onChange(of: reading) { _, value in save(value) }
+        .task { await observeAnnotations() }
         .task(id: incomingLink?.id) { await followLink() }
     }
 
     private var reader: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 20) {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: 9) {
                     title
-                    ForEach(opened.richBlocks.blocks) { block in
+                    annotationMarks(at: Self.paperAnchor)
+                }
+                .id(Self.paperAnchor)
+                ForEach(opened.richBlocks.blocks) { block in
+                    let id = block.anchor ?? "block-\(block.id)"
+                    VStack(alignment: .leading, spacing: 9) {
                         row(block)
-                            .id(block.anchor ?? "block-\(block.id)")
+                        annotationMarks(at: id)
                     }
-                    ForEach(document.unitOrder.filter { id in !renderedIDs.contains(id) }, id: \.self) { id in
-                        if let unit = document.units[id] { unitRow(unit).id(id) }
+                    .id(id)
+                }
+                ForEach(document.unitOrder.filter { id in !renderedIDs.contains(id) }, id: \.self) { id in
+                    if let unit = document.units[id] {
+                        VStack(alignment: .leading, spacing: 9) {
+                            unitRow(unit)
+                            annotationMarks(at: id)
+                        }
+                        .id(id)
                     }
                 }
-                .scrollTargetLayout()
-                .padding(.horizontal, 22)
-                .padding(.vertical, 28)
-                .frame(maxWidth: 760)
-                .frame(maxWidth: .infinity)
             }
-            .scrollPosition(id: $selection, anchor: .top)
-            .onChange(of: selection) { _, id in
-                if let id, document.units[id] != nil, id != reading.unitID {
-                    reading.unitID = id
-                    reading.sentence = nil
-                }
-            }
-            .onChange(of: scrollTarget) { _, id in
-                guard let id else { return }
-                proxy.scrollTo(id, anchor: .top)
-                scrollTarget = nil
-            }
-            .onAppear {
-                if opened.state.unitID != nil { selection = reading.unitID }
-            }
-            .simultaneousGesture(MagnifyGesture()
-                .onChanged { value in
-                    if zoomStart == nil { zoomStart = reading.level }
-                    guard let start = zoomStart else { return }
-                    let level = start.zoomed(by: value.magnification)
-                    if reading.level != level { setLevel(level) }
-                }
-                .onEnded { _ in zoomStart = nil })
+            .scrollTargetLayout()
+            .padding(.horizontal, 22)
+            .padding(.vertical, 28)
+            .frame(maxWidth: 760)
+            .frame(maxWidth: .infinity)
         }
+        .scrollPosition($position, anchor: .top)
+        .onChange(of: position.viewID(type: String.self)) { _, id in
+            if position.isPositionedByUser, let id, document.units[id] != nil, id != reading.unitID {
+                reading.unitID = id
+                reading.sentence = nil
+                activeNoteID = nil
+            }
+        }
+        .onAppear {
+            if opened.state.unitID != nil, let id = reading.unitID, position.viewID == nil {
+                position.scrollTo(id: id, anchor: .top)
+            }
+        }
+        .simultaneousGesture(MagnifyGesture()
+            .onChanged { value in
+                if zoomStart == nil { zoomStart = reading.level }
+                guard let start = zoomStart else { return }
+                let level = start.zoomed(by: value.magnification)
+                if reading.level != level { setLevel(level) }
+            }
+            .onEnded { _ in zoomStart = nil })
         .background(Color(uiColor: .systemBackground))
     }
 
@@ -254,11 +272,13 @@ struct NativeReader: View {
             if reading.unitID != unit.id {
                 reading.unitID = unit.id
                 reading.sentence = nil
+                activeNoteID = nil
             }
         }
         .accessibilityAction(named: "Select passage") {
             reading.unitID = unit.id
             reading.sentence = nil
+            activeNoteID = nil
         }
     }
 
@@ -493,6 +513,11 @@ struct NativeReader: View {
 
     private var currentAnchor: NoteAnchor {
         guard let unit else { return .paper(language: language, level: reading.level.rawValue) }
+        if let sentence = reading.sentence,
+           let source = document.source(unit).sentences.first(where: { $0.id == String(sentence) }) {
+            return document.anchor(unit, level: .full, sentence: sentence,
+                                   language: document.sourceLanguage, displayed: source.text)
+        }
         let displayed = generatedText(unit, at: reading.level) ?? document.text(document.tokens(unit, at: reading.level, language: language))
         return document.anchor(unit, level: reading.level, sentence: reading.sentence, language: language, displayed: displayed)
     }
@@ -500,7 +525,7 @@ struct NativeReader: View {
     private func setLevel(_ level: ReadingLevel) {
         guard reading.level != level else { return }
         reading.level = level
-        if let id = reading.unitID { scrollTarget = id }
+        if let id = reading.unitID { position.scrollTo(id: id, anchor: .top) }
     }
 
     private func jump(_ anchor: String) {
@@ -512,7 +537,8 @@ struct NativeReader: View {
         }
         reading.sentence = nil
         if pane == .notes || pane == .evidence { pane = nil }
-        scrollTarget = anchor
+        activeNoteID = nil
+        position.scrollTo(id: anchor, anchor: .top)
     }
 
     private func showSentence(_ id: String, _ index: Int?) {
@@ -527,17 +553,131 @@ struct NativeReader: View {
         pane = .evidence
     }
 
-    private func openNote(_ note: Annotation) {
-        if let id = note.anchor.unit {
-            jump(note.anchor.equation ?? id)
-            reading.unitID = document.units[id] == nil ? reading.unitID : id
-            reading.sentence = note.anchor.sentences?.first
-        } else if let section = note.anchor.section {
-            jump(section)
+    static let paperAnchor = "textfold-document-title"
+
+    struct AnnotationDestination: Equatable {
+        let row: String
+        let unit: String?
+        var sentence: Int? = nil
+    }
+
+    static func destination(for anchor: NoteAnchor, in document: NativeDocument,
+                            equationIDs: Set<String>, sectionIDs: Set<String>) -> AnnotationDestination? {
+        if anchor.on == "paper" { return AnnotationDestination(row: paperAnchor, unit: nil) }
+        if let id = anchor.unit, let unit = document.units[id] {
+            let sentenceIDs = Set(document.source(unit).sentences.map(\.id))
+            let sentence = anchor.lost == nil
+                ? anchor.sentences?.first { sentenceIDs.contains(String($0)) } : nil
+            let equation = anchor.lost == nil ? anchor.equation : nil
+            let row = equation.flatMap { equationIDs.contains($0) ? $0 : nil } ?? id
+            return AnnotationDestination(row: row, unit: id, sentence: sentence)
         }
-        if let level = ReadingLevel(rawValue: note.anchor.level) { reading.level = level }
-        if let lang = note.anchor.language, lang == document.sourceLanguage || languages.contains(lang) { reading.language = lang }
+        if let id = anchor.section, sectionIDs.contains(id) {
+            let first = document.chunks.first { $0.id == id }?.units.first { document.units[$0] != nil }
+            return AnnotationDestination(row: id, unit: first)
+        }
+        return nil
+    }
+
+    private func openNote(_ note: Annotation) {
+        if let target = Self.destination(for: note.anchor, in: document,
+                                         equationIDs: equationIDs, sectionIDs: sectionIDs) {
+            if let id = target.unit {
+                reading.unitID = id
+                reading.sentence = target.sentence
+            }
+            activeNoteID = note.id
+            if pane == .notes || pane == .evidence { pane = nil }
+            position.scrollTo(id: target.row, anchor: .top)
+        } else if note.kind != .ask {
+            error = "This annotation’s passage is unavailable."
+        }
         if note.kind == .ask { showIntelligence(thread: note) }
+    }
+
+    private var equationIDs: Set<String> {
+        Set(opened.richBlocks.blocks.filter { $0.kind == "eq" }.compactMap(\.anchor))
+    }
+
+    private var sectionIDs: Set<String> {
+        Set(opened.richBlocks.blocks.filter { $0.kind == "h" }.compactMap(\.anchor))
+    }
+
+    @ViewBuilder
+    private func annotationMarks(at row: String) -> some View {
+        ForEach(annotationsByAnchor[row] ?? []) { note in
+            let description = Self.annotationDescription(note)
+            Button {
+                openNote(note)
+                if note.kind != .ask { editingNote = note }
+            } label: {
+                Label(description, systemImage: note.kind == .ask ? "sparkle.magnifyingglass" : "note.text")
+                    .font(.footnote)
+                    .lineLimit(1)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 6)
+                    .background(Color.accentColor.opacity(activeNoteID == note.id ? 0.23 : 0.10),
+                                in: RoundedRectangle(cornerRadius: 6))
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel(description)
+            .accessibilityHint(note.kind == .ask ? "Opens the saved conversation" : "Opens the annotation editor")
+            .accessibilityAddTraits(activeNoteID == note.id ? .isSelected : [])
+            .accessibilityIdentifier("reader-annotation-\(note.id)")
+        }
+    }
+
+    static func annotationDescription(_ note: Annotation) -> String {
+        let kind: String
+        switch note.kind {
+        case .ask: kind = "Saved question"
+        case .highlight: kind = "Highlight"
+        case .note: kind = "Note"
+        }
+        let quote = note.anchor.shown?.exact ?? note.anchor.quote.exact
+        let summary = [note.turns.first?.question ?? "", note.text, quote]
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .first { !$0.isEmpty }
+        return [kind, summary, note.anchor.lost == nil ? nil : "Original passage unavailable"]
+            .compactMap { $0 }.joined(separator: ". ")
+    }
+
+    private func observeAnnotations() async {
+        // The notes store atomically replaces the file, so watch its parent directory.
+        let descriptor = open(opened.directory.path, O_EVTONLY)
+        guard descriptor >= 0 else {
+            await reloadAnnotations()
+            return
+        }
+        let changes = AsyncStream<Void>(bufferingPolicy: .bufferingNewest(1)) { continuation in
+            let source = DispatchSource.makeFileSystemObjectSource(fileDescriptor: descriptor, eventMask: .write,
+                                                                   queue: .global())
+            source.setEventHandler { continuation.yield(()) }
+            source.setCancelHandler { close(descriptor) }
+            continuation.onTermination = { _ in source.cancel() }
+            source.resume()
+            continuation.yield(())
+        }
+        for await _ in changes { await reloadAnnotations() }
+    }
+
+    private func reloadAnnotations() async {
+        do {
+            let notes = try await opened.notes.load()
+            guard !Task.isCancelled else { return }
+            let equations = equationIDs
+            let sections = sectionIDs
+            var marks: [String: [Annotation]] = [:]
+            for note in notes.notes {
+                if let target = Self.destination(for: note.anchor, in: document,
+                                                 equationIDs: equations, sectionIDs: sections) {
+                    marks[target.row, default: []].append(note)
+                }
+            }
+            if marks != annotationsByAnchor { annotationsByAnchor = marks }
+        } catch {
+            if !Task.isCancelled { self.error = error.localizedDescription }
+        }
     }
 
     private func showIntelligence(thread: Annotation? = nil) {
