@@ -72,6 +72,7 @@ struct NativeReader: View {
     @State private var exporting = false
     @State private var exported: NativeExportFile?
     @GestureState private var pinch: NativeReadingPinch?
+    @State private var retainPinchAnchor = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @ScaledMetric(relativeTo: .body) private var baseSize = 18
@@ -184,7 +185,7 @@ struct NativeReader: View {
         }
         .scrollPosition($position, anchor: .top)
         .onChange(of: position.viewID(type: String.self)) { _, id in
-            if pinch == nil, position.isPositionedByUser, let id, document.units[id] != nil, id != reading.unitID {
+            if !retainPinchAnchor, pinch == nil, position.isPositionedByUser, let id, document.units[id] != nil, id != reading.unitID {
                 reading.unitID = id
                 reading.sentence = nil
                 activeNoteID = nil
@@ -195,7 +196,11 @@ struct NativeReader: View {
                 position.scrollTo(id: id, anchor: .top)
             }
         }
+        .onScrollPhaseChange { _, phase in
+            if phase == .tracking, pinch == nil { retainPinchAnchor = false }
+        }
         .simultaneousGesture(MagnifyGesture()
+            .onChanged { _ in retainPinchAnchor = true }
             .updating($pinch) { value, preview, _ in
                 preview = NativeReadingPinch(from: reading.level, magnification: value.magnification)
             }
