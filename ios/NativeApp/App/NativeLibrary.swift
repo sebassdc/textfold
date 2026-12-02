@@ -100,7 +100,7 @@ actor NativeLibrary {
         let bytes = try coordinatedRead(url)
         switch URL(fileURLWithPath: name).pathExtension.lowercased() {
         case "json":
-            return [try install(rich: bytes)]
+            return [try install(rich: PortableTextFoldDocument.convert(bytes) ?? bytes)]
         case "html", "htm", "xhtml":
             if let embedded = NativeDocument.embeddedJSON(bytes) {
                 return [try install(rich: embedded)]
