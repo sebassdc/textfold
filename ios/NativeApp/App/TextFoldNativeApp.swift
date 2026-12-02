@@ -28,7 +28,6 @@ struct NativeLibraryView: View {
     @State private var path: [NativeEntry] = []
     @State private var entries: [NativeEntry] = []
     @State private var sheet: Sheet?
-    @State private var trash: [NativeEntry] = []
     @State private var importing = false
     @State private var working = false
     @State private var query = ""
@@ -98,13 +97,8 @@ struct NativeLibraryView: View {
                 }
             }
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("Trash", systemImage: "trash") {
-                        Task {
-                            do { trash = try await library?.entries(inTrash: true) ?? []; sheet = .trash }
-                            catch { self.error = error.localizedDescription }
-                        }
-                    }
+                ToolbarItemGroup(placement: .topBarLeading) {
+                    Button("Trash", systemImage: "trash") { sheet = .trash }
                     Button("Settings", systemImage: "gearshape") { sheet = .settings }
                 }
                 ToolbarItem(placement: .primaryAction) {
@@ -146,17 +140,8 @@ struct NativeLibraryView: View {
         .sheet(item: $sheet) { sheet in
             switch sheet {
             case .trash:
-                NavigationStack {
-                    List(trash) { entry in
-                        HStack {
-                            Text(entry.displayTitle)
-                            Spacer()
-                            Button("Restore") { trashEntry(entry, remove: false) }
-                        }
-                    }
-                    .overlay { if trash.isEmpty { ContentUnavailableView("Trash is empty", systemImage: "trash") } }
-                    .navigationTitle("Trash")
-                    .toolbar { Button("Done") { self.sheet = nil } }
+                if let library {
+                    NativeTrashView(library: library) { entries = try await library.entries() }
                 }
             case .desktop:
                 DesktopPairingView { raw in
@@ -263,13 +248,12 @@ struct NativeLibraryView: View {
         path = [entry]
     }
 
-    private func trashEntry(_ entry: NativeEntry, remove: Bool = true) {
+    private func trashEntry(_ entry: NativeEntry) {
         guard let library else { return }
         Task {
             do {
-                try await library.setTrashed(entry.id, remove)
+                try await library.setTrashed(entry.id, true)
                 entries = try await library.entries()
-                trash = try await library.entries(inTrash: true)
             } catch { self.error = error.localizedDescription }
         }
     }
@@ -336,5 +320,43 @@ struct NativeLibraryView: View {
             bytes.append(byte)
         }
         return try await library.importFetched(result, originalPDF: bytes)
+    }
+}
+
+private struct NativeTrashView: View {
+    let library: NativeLibrary
+    let onRestore: () async throws -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var entries: [NativeEntry] = []
+    @State private var error: String?
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if let error { Text(error) }
+                ForEach(entries) { entry in
+                    HStack {
+                        Text(entry.displayTitle)
+                        Spacer()
+                        Button("Restore") {
+                            Task {
+                                do {
+                                    try await library.setTrashed(entry.id, false)
+                                    entries = try await library.entries(inTrash: true)
+                                    try await onRestore()
+                                } catch { self.error = error.localizedDescription }
+                            }
+                        }
+                    }
+                }
+            }
+            .overlay { if entries.isEmpty && error == nil { ContentUnavailableView("Trash is empty", systemImage: "trash") } }
+            .navigationTitle("Trash")
+            .toolbar { Button("Done") { dismiss() } }
+            .task {
+                do { entries = try await library.entries(inTrash: true) }
+                catch { self.error = error.localizedDescription }
+            }
+        }
     }
 }
