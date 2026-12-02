@@ -16,10 +16,12 @@ The bundled example opens from the library. It uses the same assembled JSON read
 ## Reader and library
 
 - Use **Import** for Files, an expanded desktop transfer folder, a public link or Zotero. The library keeps each imported revision and its notes in the native app’s sandbox. Open the original from the reader menu. A PDF with location data follows the selected passage.
-- Use the level bar or pinch to move among Topic, Takeaway, Key, Brief and Full. Tap a passage or choose a search result to move the selection. The app saves the unit, level, text size and reading language per document.
+- Use the level bar or pinch to move among Topic, Takeaway, Key, Brief and Full. Pinch over the passage you want to keep in place. Open Aa for text size, margins and line spacing. Colored badges identify passage roles at Brief, Key and Takeaway. Tap a passage or choose a search result to move the selection. The app saves the unit, level, text size and reading language per document.
 - Open Evidence to select and quote a source sentence. Annotations can be created from a passage or a selected sentence, edited later, and reopened from their anchors. The panel menu makes the reader, evidence and annotations reachable on compact and folded layouts. The original can also open as a sheet.
 - The reader menu exports the assembled JSON, portable notes, Obsidian Markdown, original file and, for a desktop transfer, revision-checked annotation edits. Open **Import annotations** in that menu to merge a notes JSON file into the current document.
 - Local folds work offline. Translation and Ask use the Apple Intelligence or HTTPS provider selected in **Settings → AI settings**. The app saves generated layers and Ask threads on the device. The provider starts off.
+
+Swipe left on a library item or hold it and choose **Move to Trash**. Open **Trash** in the library toolbar to restore it with its notes. Removing a paired paper applies only to this iPhone and suppresses sync for that paper until restored.
 
 ## Current limits
 
