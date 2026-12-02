@@ -71,7 +71,8 @@ struct NativeReader: View {
     @State private var error: String?
     @State private var exporting = false
     @State private var exported: NativeExportFile?
-    @State private var zoomStart: ReadingLevel?
+    @GestureState private var pinch: NativeReadingPinch?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @ScaledMetric(relativeTo: .body) private var baseSize = 18
 
@@ -183,7 +184,7 @@ struct NativeReader: View {
         }
         .scrollPosition($position, anchor: .top)
         .onChange(of: position.viewID(type: String.self)) { _, id in
-            if position.isPositionedByUser, let id, document.units[id] != nil, id != reading.unitID {
+            if pinch == nil, position.isPositionedByUser, let id, document.units[id] != nil, id != reading.unitID {
                 reading.unitID = id
                 reading.sentence = nil
                 activeNoteID = nil
@@ -195,13 +196,13 @@ struct NativeReader: View {
             }
         }
         .simultaneousGesture(MagnifyGesture()
-            .onChanged { value in
-                if zoomStart == nil { zoomStart = reading.level }
-                guard let start = zoomStart else { return }
-                let level = start.zoomed(by: value.magnification)
-                if reading.level != level { setLevel(level) }
+            .updating($pinch) { value, preview, _ in
+                preview = NativeReadingPinch(from: reading.level, magnification: value.magnification)
             }
-            .onEnded { _ in zoomStart = nil })
+            .onEnded { value in
+                let destination = NativeReadingPinch(from: reading.level, magnification: value.magnification)
+                setLevel(destination.nearest)
+            })
         .background(Color(uiColor: .systemBackground))
     }
 
@@ -232,22 +233,19 @@ struct NativeReader: View {
 
     private func unitRow(_ unit: NativeDocument.Unit, block: TextFoldNativeDocument.Block? = nil) -> some View {
         VStack(alignment: .leading, spacing: 9) {
-            if let override = generatedText(unit, at: reading.level) {
-                Text(override)
-                    .font(.system(size: baseSize * reading.scale, design: .serif))
-                    .textSelection(.enabled)
-            } else if let block {
-                let tokens = document.tokens(unit, at: reading.level, language: language).map {
-                    TextFoldNativeDocument.Token(text: $0.t, atomID: $0.a, tex: $0.x, font: $0.f, spaceAfter: $0.spaceAfter)
+            if let pinch, !reduceMotion, pinch.lower != pinch.upper {
+                ReadingLevelBlend(progress: pinch.fraction) {
+                    unitText(unit, block: block, level: pinch.lower)
+                        .opacity(1 - pinch.fraction)
+                        .accessibilityHidden(pinch.nearest != pinch.lower)
+                    unitText(unit, block: block, level: pinch.upper)
+                        .opacity(pinch.fraction)
+                        .accessibilityHidden(pinch.nearest != pinch.upper)
                 }
-                TextFoldNativeBlockView(block: block, document: opened.richBlocks, tokens: tokens, asset: localAsset, onNavigate: jump)
-                    .font(.system(size: baseSize * reading.scale, design: .serif))
-                    .lineSpacing(5)
-                    .textSelection(.enabled)
+                .clipped()
+                .allowsHitTesting(false)
             } else {
-                Text(document.text(document.tokens(unit, at: reading.level, language: language)))
-                    .font(.system(size: baseSize * reading.scale, design: .serif))
-                    .textSelection(.enabled)
+                unitText(unit, block: block, level: reduceMotion ? reading.level : pinch?.lower ?? reading.level)
             }
             if reading.unitID == unit.id {
                 ViewThatFits {
@@ -279,6 +277,27 @@ struct NativeReader: View {
             reading.unitID = unit.id
             reading.sentence = nil
             activeNoteID = nil
+        }
+    }
+
+    @ViewBuilder
+    private func unitText(_ unit: NativeDocument.Unit, block: TextFoldNativeDocument.Block?, level: ReadingLevel) -> some View {
+        if let override = generatedText(unit, at: level) {
+            Text(override)
+                .font(.system(size: baseSize * reading.scale, design: .serif))
+                .textSelection(.enabled)
+        } else if let block {
+            let tokens = document.tokens(unit, at: level, language: language).map {
+                TextFoldNativeDocument.Token(text: $0.t, atomID: $0.a, tex: $0.x, font: $0.f, spaceAfter: $0.spaceAfter)
+            }
+            TextFoldNativeBlockView(block: block, document: opened.richBlocks, tokens: tokens, asset: localAsset, onNavigate: jump)
+                .font(.system(size: baseSize * reading.scale, design: .serif))
+                .lineSpacing(5)
+                .textSelection(.enabled)
+        } else {
+            Text(document.text(document.tokens(unit, at: level, language: language)))
+                .font(.system(size: baseSize * reading.scale, design: .serif))
+                .textSelection(.enabled)
         }
     }
 
@@ -820,6 +839,44 @@ struct NativeReader: View {
                 }
                 exporting = true
             } catch { self.error = error.localizedDescription }
+        }
+    }
+}
+
+struct NativeReadingPinch {
+    private let start: ReadingLevel
+    let nearest: ReadingLevel
+    private let depth: Double
+
+    init(from start: ReadingLevel, magnification: Double) {
+        self.start = start
+        nearest = start.zoomed(by: magnification)
+        let offset = magnification.isFinite && magnification > 0 ? log(magnification) * 4 : 0
+        depth = Self.clamp(Double(start.rawValue) + offset)
+    }
+
+    var lower: ReadingLevel { ReadingLevel(rawValue: Int(depth.rounded(.down))) ?? start }
+    var upper: ReadingLevel { ReadingLevel(rawValue: Int(depth.rounded(.up))) ?? start }
+    var fraction: Double { depth - Double(lower.rawValue) }
+
+    private static func clamp(_ depth: Double) -> Double {
+        min(Double(ReadingLevel.full.rawValue), max(Double(ReadingLevel.topic.rawValue), depth))
+    }
+}
+
+private struct ReadingLevelBlend: Layout {
+    let progress: Double
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let lower = subviews[0].sizeThatFits(proposal)
+        let upper = subviews[1].sizeThatFits(proposal)
+        return CGSize(width: max(lower.width, upper.width),
+                      height: lower.height + (upper.height - lower.height) * progress)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for subview in subviews {
+            subview.place(at: bounds.origin, anchor: .topLeading, proposal: proposal)
         }
     }
 }

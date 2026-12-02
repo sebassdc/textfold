@@ -204,6 +204,45 @@ final class NativeReaderTests: XCTestCase {
         XCTAssertEqual(ReadingLevel.brief.zoomed(by: .infinity), .brief)
     }
 
+    func testPinchBlendsAdjacentLevelsAndCanReverseFromTheSameStart() {
+        func pinch(_ steps: Double) -> NativeReadingPinch {
+            NativeReadingPinch(from: .key, magnification: exp(steps / 4))
+        }
+
+        let opening = pinch(1.25)
+        XCTAssertEqual(opening.lower, .brief)
+        XCTAssertEqual(opening.upper, .full)
+        XCTAssertEqual(opening.fraction, 0.25, accuracy: 0.000001)
+        XCTAssertEqual(opening.nearest, .brief)
+
+        let reversing = pinch(-0.75)
+        XCTAssertEqual(reversing.lower, .takeaway)
+        XCTAssertEqual(reversing.upper, .key)
+        XCTAssertEqual(reversing.fraction, 0.25, accuracy: 0.000001)
+        XCTAssertEqual(reversing.nearest, .takeaway)
+        XCTAssertEqual(pinch(-0.25).nearest, .key)
+        XCTAssertEqual(pinch(1.75).nearest, .full)
+        XCTAssertEqual(pinch(0).fraction, 0)
+    }
+
+    func testPinchPreviewClampsAndIgnoresInvalidMagnification() {
+        let minimum = NativeReadingPinch(from: .key, magnification: 0.001)
+        XCTAssertEqual(minimum.lower, .topic)
+        XCTAssertEqual(minimum.upper, .topic)
+        XCTAssertEqual(minimum.nearest, .topic)
+        let maximum = NativeReadingPinch(from: .key, magnification: 100)
+        XCTAssertEqual(maximum.lower, .full)
+        XCTAssertEqual(maximum.upper, .full)
+        XCTAssertEqual(maximum.nearest, .full)
+
+        for magnification in [0, -1, .infinity, .nan] {
+            let invalid = NativeReadingPinch(from: .key, magnification: magnification)
+            XCTAssertEqual(invalid.lower, .key)
+            XCTAssertEqual(invalid.upper, .key)
+            XCTAssertEqual(invalid.nearest, .key)
+        }
+    }
+
     private func fixture() throws -> NativeDocument { try NativeDocument(bytes: richFixture()) }
 
     private func richFixture() throws -> Data {
