@@ -1,0 +1,57 @@
+# Include this fragment with relativePaths: true (XcodeGen's default).
+settings:
+  base:
+    TEXTFOLD_EXTENSIONS_DIR: $(SRCROOT)/Extensions
+targetTemplates:
+  TextFoldExtension:
+    type: app-extension
+    platform: iOS
+    settings:
+      base:
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+        CODE_SIGN_ENTITLEMENTS: $(TEXTFOLD_APP_GROUP_ENTITLEMENTS)
+  TextFoldExtensionHost:
+    sources:
+      - Shared
+      - Host
+    dependencies:
+      - target: TextFoldSafari
+        embed: true
+      - target: TextFoldShare
+        embed: true
+targets:
+  TextFoldSafari:
+    templates: [TextFoldExtension]
+    sources:
+      - Shared
+      - path: Safari/SafariWebExtensionHandler.swift
+      - path: Safari/Resources
+        buildPhase: resources
+      - path: ../../extension/snapshot.js
+        buildPhase: resources
+      - path: ../../extension/reader.js
+        buildPhase: resources
+      - path: ../../extension/vendor/defuddle/defuddle.js
+        buildPhase: resources
+      - path: ../../extension/vendor/defuddle/LICENSE
+        buildPhase: resources
+      - path: ../../extension/vendor/readability/Readability.js
+        buildPhase: resources
+      - path: ../../extension/vendor/readability/LICENSE.md
+        buildPhase: resources
+      - path: ../../extension/icons/icon-128.png
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(TEXTFOLD_WEB_BUNDLE_ID).safari
+        INFOPLIST_FILE: $(TEXTFOLD_EXTENSIONS_DIR)/Safari/Info.plist
+  TextFoldShare:
+    templates: [TextFoldExtension]
+    sources:
+      - Shared
+      - path: Share/ShareViewController.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(TEXTFOLD_WEB_BUNDLE_ID).share
+        INFOPLIST_FILE: $(TEXTFOLD_EXTENSIONS_DIR)/Share/Info.plist

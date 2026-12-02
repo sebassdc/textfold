@@ -1,0 +1,20 @@
+:root {
+  color-scheme: light dark;
+  font: 1rem system-ui, sans-serif;
+}
+
+body {
+  margin: 1rem;
+  min-width: 15rem;
+  max-width: 24rem;
+}
+
+button, a {
+  font: inherit;
+  min-height: 2.75rem;
+}
+
+a:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+}
