@@ -3,6 +3,9 @@ import Foundation
 
 public enum TextFoldImportError: LocalizedError, Equatable {
     case unsupportedFormat(String)
+    case invalidArchive
+    case unsupportedArchive
+    case archiveTooLarge
     case invalidEncoding
     case invalidHTML
     case invalidTable
@@ -16,6 +19,9 @@ public enum TextFoldImportError: LocalizedError, Equatable {
         switch self {
         case .unsupportedFormat(let format):
             return "TextFold cannot import \(format). Export the source as Markdown, HTML, CSV, or PDF and try again."
+        case .invalidArchive: return "The document archive is incomplete, damaged, or has an unreadable entry. Export a fresh copy and try again."
+        case .unsupportedArchive: return "This document archive uses encryption or an unsupported ZIP feature. Export an unprotected copy and try again."
+        case .archiveTooLarge: return "This document is too large to import. Split the document or reduce its images and try again."
         case .invalidEncoding: return "The text encoding is unreadable. Save the file as UTF-8 and try again."
         case .invalidHTML: return "The HTML could not be read. Save the article as HTML again and retry."
         case .invalidTable: return "The table has an invalid quoted field. Export the CSV or TSV again and retry."
@@ -53,15 +59,21 @@ public struct TextFoldImportedDocument: Sendable {
 }
 
 public enum TextFoldImporter {
+    private static let archiveFormats: Set<String> = ["docx", "xlsx", "pptx", "epub"]
+
     /// The caller owns security-scoped file access and decides where to store the result.
     public static func importFile(
         _ url: URL, sourceURL: URL? = nil, language: String? = nil
     ) throws -> TextFoldImportedDocument {
-        try importData(Data(contentsOf: url), fileName: url.lastPathComponent, sourceURL: sourceURL, language: language)
+        if archiveFormats.contains(url.pathExtension.lowercased()),
+           let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size > ImportArchive.fileLimit {
+            throw TextFoldImportError.archiveTooLarge
+        }
+        return try importData(Data(contentsOf: url), fileName: url.lastPathComponent, sourceURL: sourceURL, language: language)
     }
 
     /// Accepts local bytes, including an HTML snapshot acquired by Safari or the caller.
-    /// PDF and image OCR are synchronous. Run them off the main actor.
+    /// File parsing and OCR are synchronous. Run large imports off the main actor.
     public static func importData(
         _ data: Data, fileName: String, sourceURL: URL? = nil, language: String? = nil
     ) throws -> TextFoldImportedDocument {
@@ -91,6 +103,18 @@ public enum TextFoldImporter {
         case "csv", "tsv":
             let rows = try DelimitedTable.rows(decodeText(data), separator: ext == "csv" ? "," : "\t")
             source = ImportSource(title: title, elements: rows.isEmpty ? [] : [tableElement(rows)])
+            kind = ext
+        case "docx":
+            source = try WordSource.read(ImportArchive(data), title: title)
+            kind = ext
+        case "xlsx":
+            source = try WorkbookSource.read(ImportArchive(data), title: title)
+            kind = ext
+        case "pptx":
+            source = try PresentationSource.read(ImportArchive(data), title: title)
+            kind = ext
+        case "epub":
+            source = try EbookSource.read(ImportArchive(data), title: title)
             kind = ext
         case "pdf":
             source = try PageSource.pdf(data, title: title)

@@ -181,7 +181,8 @@ final class ImportTests: XCTestCase {
             }
         }
         expect(.invalidEncoding, data: Data([255]), name: "binary.md")
-        expect(.unsupportedFormat(".xlsx"), data: Data(), name: "book.xlsx")
+        expect(.invalidArchive, data: Data(), name: "book.xlsx")
+        expect(.unsupportedFormat(".xls"), data: Data(), name: "book.xls")
         expect(.invalidTable, data: Data("\"missing close".utf8), name: "table.csv")
         expect(.invalidTable, data: Data("a,\"v\"bad\n".utf8), name: "table.csv")
         expect(.invalidPDF, data: Data("not a PDF".utf8), name: "paper.pdf")

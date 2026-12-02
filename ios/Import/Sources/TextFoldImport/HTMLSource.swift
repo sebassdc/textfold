@@ -50,7 +50,7 @@ struct Element {
         return value
     }
     var visibleText: String {
-        if tag == "annotation" || tag == "annotation-xml" { return "" }
+        if ["annotation", "annotation-xml", "source-note"].contains(tag) { return "" }
         if tag == "img" { return attributes["alt"] ?? "" }
         if tag == "br" { return " " }
         if isMath { return "$" + latex + "$" }
@@ -68,6 +68,12 @@ struct Element {
             return mathHTML(latex, display: displayMath)
         }
         let content = children.map { $0.html(base: base) }.joined()
+        if tag == "source-note" {
+            let mark = (attributes["mark"] ?? "").htmlEscaped
+            let sup = "<sup class=\"ltx_note_mark\">\(mark)</sup>"
+            return "<span class=\"ltx_note ltx_role_footnote\">\(sup)<span class=\"ltx_note_outer\">"
+                + "<span class=\"ltx_note_content\">\(sup)\(content)</span></span></span>"
+        }
         if tag == "a" {
             guard let href = attributes["href"], let safe = linkURL(href, base: base) else { return content }
             return "<a class=\"ltx_ref\" href=\"\(safe.htmlEscaped)\">\(content)</a>"
@@ -140,19 +146,7 @@ enum HTMLSource {
     static func read(
         _ html: String, title: String, base: URL?, markdown: Bool = false, metadata: [String: String] = [:]
     ) throws -> ImportSource {
-        if html.trimmed.isEmpty { throw TextFoldImportError.noReadableContent }
-        let bytes = Array(html.utf8)
-        guard let count = Int32(exactly: bytes.count) else { throw TextFoldImportError.invalidHTML }
-        let options = HTML_PARSE_RECOVER.rawValue | HTML_PARSE_NONET.rawValue
-            | HTML_PARSE_NOERROR.rawValue | HTML_PARSE_NOWARNING.rawValue
-        guard let doc = bytes.withUnsafeBytes({
-            htmlReadMemory($0.baseAddress?.assumingMemoryBound(to: CChar.self), count, nil, "UTF-8", Int32(options))
-        }) else { throw TextFoldImportError.invalidHTML }
-        defer { xmlFreeDoc(doc) }
-        guard let root = xmlDocGetRootElement(doc), let document = try element(root, depth: 0) else {
-            throw TextFoldImportError.invalidHTML
-        }
-
+        let document = try parse(html)
         let head = document.elements.first { $0.tag == "head" }
         let body = document.elements.first { $0.tag == "body" } ?? document
         let candidates = body.descendants
@@ -161,13 +155,15 @@ enum HTMLSource {
             ?? candidates.first { $0.tag == "article" }
             ?? body
         var content = grouped(article.children)
+        if markdown { content = try SourceFootnotes.attach(to: content, markdown: true) }
         let top = content.firstIndex { $0.tag == "h1" }
         let topTitle = top.map { content[$0].visibleText.trimmed }
         let headTitle = head?.elements.first { $0.tag == "title" }?.text.trimmed
         let onlyOpeningTitle = top == 0 && content.filter { $0.tag == "h1" }.count == 1
         let preferred = [metadata["title"], markdown && !onlyOpeningTitle ? nil : topTitle, headTitle]
             .compactMap { $0 }.first { !$0.isEmpty } ?? title
-        if let top, (markdown ? onlyOpeningTitle : top == 0), topTitle == preferred {
+        if let top, (markdown ? onlyOpeningTitle : top == 0), topTitle == preferred,
+           !content[top].descendants.contains(where: { $0.tag == "source-note" }) {
             content.remove(at: top)
         }
         // A heading-only source still has readable content.
@@ -189,9 +185,26 @@ enum HTMLSource {
         )
     }
 
+    static func parse(_ html: String) throws -> Element {
+        if html.trimmed.isEmpty { throw TextFoldImportError.noReadableContent }
+        let bytes = Array(html.utf8)
+        guard let count = Int32(exactly: bytes.count) else { throw TextFoldImportError.invalidHTML }
+        let options = HTML_PARSE_RECOVER.rawValue | HTML_PARSE_NONET.rawValue
+            | HTML_PARSE_NOERROR.rawValue | HTML_PARSE_NOWARNING.rawValue
+        guard let doc = bytes.withUnsafeBytes({
+            htmlReadMemory($0.baseAddress?.assumingMemoryBound(to: CChar.self), count, nil, "UTF-8", Int32(options))
+        }) else { throw TextFoldImportError.invalidHTML }
+        defer { xmlFreeDoc(doc) }
+        guard let root = xmlDocGetRootElement(doc), let document = try element(root, depth: 0) else {
+            throw TextFoldImportError.invalidHTML
+        }
+
+        return document
+    }
+
     static let blocks: Set<String> = [
         "article", "main", "section", "div", "p", "blockquote", "ul", "ol", "dl", "pre", "table",
-        "figure", "figcaption", "img", "hr", "h1", "h2", "h3", "h4", "h5", "h6", "details", "summary",
+        "figure", "figcaption", "img", "aside", "hr", "h1", "h2", "h3", "h4", "h5", "h6", "details", "summary",
     ]
 
     static func grouped(_ children: [Content]) -> [Element] {
@@ -223,14 +236,14 @@ enum HTMLSource {
     ]
     private static let acceptedAttributes: Set<String> = [
         "id", "class", "style", "hidden", "aria-hidden", "lang", "role", "href", "src", "alt", "alttext",
-        "data-latex", "display", "encoding", "start", "value", "rowspan", "colspan", "name", "content", "rel",
+        "data-latex", "display", "encoding", "start", "value", "rowspan", "colspan", "name", "content", "rel", "epub:type",
     ]
 
     private static func element(_ pointer: xmlNodePtr, depth: Int) throws -> Element? {
         guard depth < 128 else { throw TextFoldImportError.invalidHTML }
         guard let name = pointer.pointee.name else { return nil }
         let tag = String(cString: name)
-        if discarded.contains(tag) { return nil }
+        if discarded.contains(tag) || tag == "source-note" { return nil }
         var attributes: [String: String] = [:]
         var prop = pointer.pointee.properties
         while let attribute = prop {

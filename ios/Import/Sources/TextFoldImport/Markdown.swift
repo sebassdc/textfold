@@ -26,6 +26,7 @@ struct Markdown {
         html = Self.blocks(lines)
     }
 
+    private static let footnote = #"^ {0,3}\[\^([^\]\s]+)\]:[ \t]*(.*)$"#
     private static let heading = #"^ {0,3}(#{1,6})(?:[ \t]+|$)(.*)$"#
     private static let fence = #"^ {0,3}(\x60{3,}|~{3,})[ \t]*(.*)$"#
     private static let list = #"^( *)([*+-]|[0-9]{1,9}[.)])(?: +|$)(.*)$"#
@@ -52,6 +53,20 @@ struct Markdown {
                 }
                 let style = start[2].trimmed == "mermaid" ? " class=\"language-mermaid\"" : ""
                 out.append("<pre><code\(style)>\(code.joined(separator: "\n").htmlEscaped)</code></pre>")
+            } else if let note = matches(footnote, in: line).first {
+                index += 1
+                var contents = [note[2]]
+                while index < lines.count {
+                    let next = expandedIndent(lines[index])
+                    if next.hasPrefix("    ") {
+                        contents.append(String(next.dropFirst(4)))
+                    } else if next.trimmed.isEmpty {
+                        contents.append("")
+                    } else { break }
+                    index += 1
+                }
+                let id = footnoteID(note[1])
+                out.append("<aside role=\"doc-footnote\" id=\"\(id)\">\(blocks(contents, depth: depth + 1))</aside>")
             } else if let display = formula(lines, at: index) {
                 out.append(mathHTML(display.text, display: true))
                 index = display.next
@@ -119,7 +134,7 @@ struct Markdown {
     }
 
     private static func startsBlock(_ line: String) -> Bool {
-        !matches(heading, in: line).isEmpty || !matches(fence, in: line).isEmpty
+        !matches(footnote, in: line).isEmpty || !matches(heading, in: line).isEmpty || !matches(fence, in: line).isEmpty
             || !matches(explicitBlock, in: line).isEmpty || !matches(thematic, in: line).isEmpty
             || listItem(line, maxIndent: 3) != nil || !matches(#"^ {0,3}>"#, in: line).isEmpty
     }
@@ -200,12 +215,17 @@ struct Markdown {
         return items.joined(separator: "\n")
     }
 
+    private static func footnoteID(_ label: String) -> String {
+        "md-footnote-" + Data(label.lowercased().utf8).base64EncodedString()
+    }
+
     private static let inlineSyntax = try! NSRegularExpression(pattern: [
         #"(?<ticks>\x60+)(?!\x60)(?<code>.+?)(?<!\x60)\k<ticks>(?!\x60)"#,
         #"\\\((?<parenMath>.+?)\\\)"#,
         #"(?<![\d\\])\$(?!\s|\$)(?<dollarMath>[^$\n]+?)(?<![\s\\])\$(?![\d$])"#,
         #"\\(?<escaped>[!-/:-@\[-\x60{-~])"#,
         #"!?\[(?<label>[^\]\n]*)\]\((?<target><[^<>\n]+>|[^\s()<>]+)\)"#,
+        #"\[\^(?<note>[^\]\s]+)\]"#,
         #"(?<mark>\*\*|__|~~|\*|_)(?!\s)(?<styled>.+?)(?<!\s)\k<mark>"#,
         #"</?[a-zA-Z][^>\n]*>"#,
         #"&(?:#[0-9]+|#[xX][0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]+);"#,
@@ -234,6 +254,8 @@ struct Markdown {
                 let address = (url.hasPrefix("<") ? String(url.dropFirst().dropLast()) : url).htmlEscaped
                 out += input[range].hasPrefix("!") ? "<img src=\"\(address)\" alt=\"\(label.htmlEscaped)\">"
                     : "<a href=\"\(address)\">\(inline(label, depth: depth + 1))</a>"
+            } else if let note = part("note") {
+                out += "<a role=\"doc-noteref\" href=\"#\(footnoteID(note))\">\(String(input[range]).htmlEscaped)</a>"
             } else if let mark = part("mark"), let styled = part("styled") {
                 let tag = mark == "~~" ? "del" : mark.count == 2 ? "strong" : "em"
                 let before = range.lowerBound == input.startIndex ? nil : input[input.index(before: range.lowerBound)]

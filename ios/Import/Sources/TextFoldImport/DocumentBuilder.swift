@@ -100,11 +100,19 @@ final class DocumentBuilder {
         case "ul", "ol", "dl":
             if item == nil { listNumber += 1 }
             readList(element, list: item?.list ?? "list-\(listNumber)", depth: item.map { $0.depth + 1 } ?? 0)
-        case "article", "main", "section", "div", "details", "blockquote", "header":
+        case "article", "main", "section", "div", "aside", "details", "blockquote", "header":
             let count = order.count
+            let firstBlock = blocks.count
             walk(HTMLSource.grouped(element.children))
-            if count < order.count, let id = element.attributes["id"] {
-                register(id, kind: "unit", id: order[count])
+            if let id = element.attributes["id"], blocks.indices.contains(firstBlock) {
+                let first = blocks[firstBlock]
+                if first["k"] as? String == "h", let chunk = first["chunk"] as? String, chunk != "abstract" {
+                    register(id, kind: "chunk", id: chunk)
+                } else if count < order.count {
+                    register(id, kind: "unit", id: order[count])
+                } else if let figure = first["id"] as? String, first["k"] as? String == "fig" {
+                    register(id, kind: "fig", id: figure)
+                }
             }
         case "table", "figure", "img":
             let table = element.tag == "table" || element.descendants.contains { $0.tag == "table" }
@@ -182,6 +190,9 @@ final class DocumentBuilder {
         if html.isEmpty && caption == nil { return }
         addBlock(["k": "fig", "id": id, "kind": kind, "html": html, "label": "", "cap": caption as Any? ?? NSNull()])
         register(element.attributes["id"], kind: caption == nil ? "fig" : "unit", id: caption ?? id)
+        for node in element.descendants {
+            register(node.attributes["id"], kind: caption == nil ? "fig" : "unit", id: caption ?? id)
+        }
     }
 
     @discardableResult
@@ -232,6 +243,11 @@ final class DocumentBuilder {
             case .element(let element):
                 if element.tag == "br" {
                     if !tokens.isEmpty { tokens[tokens.count - 1].space = true }
+                } else if element.tag == "source-note" {
+                    addAtom(FoldAtom(kind: "note", html: element.html(base: base), text: ""), to: &tokens)
+                } else if element.tag == "img" {
+                    let text = element.attributes["alt"] ?? ""
+                    addAtom(FoldAtom(kind: "html", html: element.html(base: base), text: text), to: &tokens)
                 } else if element.isMath {
                     if !element.latex.isEmpty {
                         addAtom(FoldAtom(kind: "math", html: element.html(base: base), text: "", latex: element.latex),
@@ -309,7 +325,9 @@ final class DocumentBuilder {
     func finish(
         id: String, kind: String, file: String, original: Data, source: ImportSource, language: String?, origin: URL?
     ) throws -> TextFoldImportedDocument {
-        guard blocks.contains(where: { ($0["k"] as? String) != "h" }) else { throw TextFoldImportError.noReadableContent }
+        guard blocks.contains(where: { ($0["k"] as? String) != "h" }) || sections.contains(where: { !$0.title.isEmpty }) else {
+            throw TextFoldImportError.noReadableContent
+        }
         let sample = order.lazy.prefix(32).compactMap { self.units[$0] }.map {
             visibleText($0.tokens.prefix(100), atoms: self.atoms)
         }.joined(separator: " ")
