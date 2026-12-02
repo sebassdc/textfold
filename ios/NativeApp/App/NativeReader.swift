@@ -72,6 +72,7 @@ struct NativeReader: View {
     @State private var error: String?
     @State private var exporting = false
     @State private var exported: NativeExportFile?
+    @Namespace private var topicGeometry
     @AppStorage("native.topicMap") private var topicMap = false
     @State private var collapsedTopicSections: Set<NativeTopics.ID> = []
     @GestureState private var magnifying = false
@@ -172,21 +173,34 @@ struct NativeReader: View {
         }
     }
 
+    private var topicPassageID: String? {
+        (pinch != nil || reading.level == .topic ? focalScroll.anchor?.id : nil) ?? reading.unitID
+    }
+
     private var reader: some View {
-        Group {
+        ZStack {
             if showsTopic {
+                let selectedID = topicPassageID
+                let preserveViewport = selectedID.map(focalScroll.topicContains) ?? true
                 NativeTopicView(
                     title: opened.entry.displayTitle,
                     topics: topics,
                     map: topicMap,
                     collapsed: $collapsedTopicSections,
                     focalScroll: focalScroll,
+                    selectedID: selectedID,
+                    initialOffset: preserveViewport ? focalScroll.topicOffsets[topicMap] : nil,
+                    namespace: reduceMotion ? nil : topicGeometry,
                     onOpen: jump
                 )
+                .transition(.opacity)
             } else {
                 passageReader
+                    .transition(.opacity)
+                    .zIndex(1)
             }
         }
+        .animation(reduceMotion ? nil : .smooth(duration: 0.36), value: showsTopic)
         .coordinateSpace(name: NativePinchFrames.space)
         .simultaneousGesture(MagnifyGesture()
             .updating($magnifying) { _, active, _ in active = true }
@@ -340,6 +354,10 @@ struct NativeReader: View {
                     unitText(unit, block: block, level: reduceMotion ? reading.level : pinch?.lower ?? reading.level)
                 }
             }
+            .modifier(NativeTopicMatch(
+                id: unit.id,
+                namespace: !reduceMotion && topicPassageID == unit.id ? topicGeometry : nil
+            ))
             .nativePinchFrame(unit.id)
             if reading.unitID == unit.id {
                 ViewThatFits {
@@ -1086,6 +1104,8 @@ final class NativePinchScroll {
     weak var topic: UIScrollView?
     private var passageFrames: [String: CGRect] = [:]
     private var topicFrames: [String: CGRect] = [:]
+    private var topicViewport = CGRect.zero
+    var topicOffsets: [Bool: CGPoint] = [:]
     var anchor: NativePinchAnchor?
     var isPinching = false
 
@@ -1098,8 +1118,18 @@ final class NativePinchScroll {
         if !isPinching { anchor = nil }
     }
 
+    func topicContains(_ id: String) -> Bool {
+        guard let frame = topicFrames[id] else { return false }
+        return topicViewport.intersects(frame)
+    }
+
     func update(_ frames: [String: CGRect], topic isTopic: Bool) {
-        if isTopic { topicFrames = frames } else { passageFrames = frames }
+        if isTopic {
+            topicFrames = frames
+            if let topic { topicViewport = CGRect(origin: .zero, size: topic.bounds.size) }
+        } else {
+            passageFrames = frames
+        }
         guard let anchor, let frame = frames[anchor.id],
               let scroll = isTopic ? topic : passage, scroll.window != nil else { return }
         // Adjust the viewport by the measured displacement without issuing another row-alignment request.
@@ -1306,13 +1336,26 @@ private struct NativeTopicView: View {
     let map: Bool
     @Binding var collapsed: Set<NativeTopics.ID>
     let focalScroll: NativePinchScroll
+    @State private var position = ScrollPosition()
+    let selectedID: String?
+    let initialOffset: CGPoint?
+    let namespace: Namespace.ID?
     let onOpen: (String) -> Void
 
     var body: some View {
         ScrollViewReader { reader in
             topicScroll
+                .scrollPosition($position)
+                .onScrollGeometryChange(for: CGPoint.self) { geometry in
+                    CGPoint(x: geometry.contentOffset.x + geometry.contentInsets.leading,
+                            y: geometry.contentOffset.y + geometry.contentInsets.top)
+                } action: { _, offset in
+                    focalScroll.topicOffsets[map] = offset
+                }
                 .onAppear {
-                    if let id = focalScroll.anchor?.id, topics.nodes[.passage(id)] != nil {
+                    if let initialOffset {
+                        position.scrollTo(point: initialOffset)
+                    } else if let id = selectedID, topics.nodes[.passage(id)] != nil {
                         reader.scrollTo(id, anchor: .center)
                     }
                 }
@@ -1404,8 +1447,21 @@ private struct NativeTopicView: View {
         .foregroundStyle(.primary)
         .background(color.opacity(0.13), in: RoundedRectangle(cornerRadius: 10))
         .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(color.opacity(0.4)).allowsHitTesting(false) }
+        .modifier(NativeTopicMatch(id: id, namespace: namespace))
     }
+}
 
+private struct NativeTopicMatch: ViewModifier {
+    let id: String
+    let namespace: Namespace.ID?
+
+    func body(content: Content) -> some View {
+        if let namespace {
+            content.matchedGeometryEffect(id: id, in: namespace, properties: .position, anchor: .topLeading)
+        } else {
+            content
+        }
+    }
 }
 
 enum NativeReaderSpacing: String, CaseIterable {
