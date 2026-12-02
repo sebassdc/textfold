@@ -174,6 +174,28 @@ struct NativeContentView: View {
     }
 }
 
+// Each mounted paragraph retains one composition. Flexing the scroll layout during
+// a pinch changes its width and opacity without changing its runs or math images.
+final class InlineTextCache {
+    struct Inputs: Equatable {
+        let runs: [InlineRun]
+        let textSize: CGFloat?
+        let mathSize: CGFloat
+        let displayMath: Bool
+        let displayScale: CGFloat
+        let colorScheme: ColorScheme
+    }
+
+    private var last: (inputs: Inputs, text: Text)?
+
+    func text(for inputs: Inputs, compose: () -> Text) -> Text {
+        if let last, last.inputs == inputs { return last.text }
+        let text = compose()
+        last = (inputs, text)
+        return text
+    }
+}
+
 struct NativeInlineText: View {
     let runs: [InlineRun]
     var displayMath = false
@@ -189,7 +211,14 @@ struct NativeInlineText: View {
     @Environment(\.displayScale) private var displayScale
     @Environment(\.colorScheme) private var colorScheme
 
+    @State private var cache = InlineTextCache()
+
     var body: some View {
+        cache.text(for: .init(runs: runs, textSize: textSize, mathSize: mathSize, displayMath: displayMath,
+                              displayScale: displayScale, colorScheme: colorScheme), compose: compose)
+    }
+
+    private func compose() -> Text {
         var text = Text(verbatim: "")
         var pending = ""
         var style: InlineRun.Style = []

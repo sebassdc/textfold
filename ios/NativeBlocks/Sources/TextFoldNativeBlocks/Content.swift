@@ -33,8 +33,8 @@ public struct TextFoldHighlight: Equatable {
     }
 }
 
-struct InlineRun {
-    enum Value {
+struct InlineRun: Equatable {
+    enum Value: Equatable {
         case text(String)
         case math(MathFormula)
     }

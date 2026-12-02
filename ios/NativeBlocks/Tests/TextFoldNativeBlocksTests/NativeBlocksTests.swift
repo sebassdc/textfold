@@ -6,6 +6,32 @@ import XCTest
 @testable import TextFoldNativeBlocks
 
 final class NativeBlocksTests: XCTestCase {
+    @MainActor
+    func testInlineTextReuseAndInvalidation() {
+        let cache = InlineTextCache()
+        let formula = InlineRun(value: .math(MathFormula(tex: "a/b")))
+        var compositions = 0
+        func compose(_ runs: [InlineRun], size: CGFloat? = 18, dynamicSize: CGFloat = 18,
+                     displayMath: Bool = false, scale: CGFloat = 2, scheme: ColorScheme = .light) {
+            _ = cache.text(for: .init(runs: runs, textSize: size, mathSize: dynamicSize, displayMath: displayMath,
+                                      displayScale: scale, colorScheme: scheme)) {
+                compositions += 1
+                return Text(verbatim: runs.map(\.text).joined())
+            }
+        }
+        for _ in 0..<10 { compose([formula]) }
+        XCTAssertEqual(compositions, 1)
+        var marked = formula
+        marked.highlight = TextFoldHighlight(tone: .key, shade: 1)
+        compose([marked])
+        compose([marked], size: nil)
+        compose([marked], size: nil, dynamicSize: 24)
+        compose([marked], size: nil, dynamicSize: 24, displayMath: true)
+        compose([marked], size: nil, dynamicSize: 24, displayMath: true, scale: 3)
+        compose([marked], size: nil, dynamicSize: 24, displayMath: true, scale: 3, scheme: .dark)
+        XCTAssertEqual(compositions, 7)
+    }
+
     func testDesktopAssembledExample() throws {
         let bytes = try Data(contentsOf: fixture("example-rich", "json"))
         let document = try TextFoldNativeDocument(data: bytes)
