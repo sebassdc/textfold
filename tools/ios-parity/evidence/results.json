@@ -1,0 +1,1156 @@
+{
+  "metadata": {
+    "checkout": "f55c6a8383b01740c3fe4ec603201251af314214",
+    "os": "27.2.1",
+    "kernel": "27.2.0",
+    "architecture": "arm64",
+    "node": "v26.8.1",
+    "installedAsarSha256": "bc22a93fe5418ae8552079ad58512492ee99cdc9b3ef42d897f1d992e9704366",
+    "installedVersion": "0.10.58",
+    "viewport": {
+      "width": 1498,
+      "height": 1611,
+      "scale": 2
+    }
+  },
+  "results": {
+    "R01": {
+      "state": "partial",
+      "checks": [
+        {
+          "layer": "bundled CLI",
+          "outcome": "observed",
+          "description": "Rich Markdown imports with locally derived levels",
+          "observed": {
+            "id": "md-river-survey-field-notes-c45070e6",
+            "levels": [
+              "topic",
+              "takeaway",
+              "key",
+              "brief",
+              "full"
+            ],
+            "provenance": {
+              "made_with": "TextFold 0.10.58",
+              "exported": "2026-12-02T05:28:42Z",
+              "ai_generated": false,
+              "model": "",
+              "levels_made": "",
+              "local": true
+            }
+          }
+        },
+        {
+          "layer": "Electron renderer",
+          "outcome": "observed",
+          "description": "Level buttons and keyboard switch between five distinct views",
+          "observed": {
+            "levels": [
+              4,
+              3,
+              2,
+              1,
+              0,
+              4
+            ],
+            "distinct": 5,
+            "keyboard": [
+              "3",
+              "1"
+            ]
+          }
+        },
+        {
+          "layer": "bundled sidecar",
+          "outcome": "observed",
+          "description": "Prepared layers expose stored provenance, exact author evidence and a relation",
+          "observed": {
+            "brief": [
+              "The river survey measured water clarity across four tributaries."
+            ],
+            "evidence": [
+              0
+            ],
+            "model": "fixture/manual"
+          }
+        }
+      ]
+    },
+    "R02": {
+      "state": "unrun",
+      "checks": []
+    },
+    "R03": {
+      "state": "partial",
+      "checks": [
+        {
+          "layer": "Electron renderer",
+          "outcome": "observed",
+          "description": "Level buttons and keyboard switch between five distinct views",
+          "observed": {
+            "levels": [
+              4,
+              3,
+              2,
+              1,
+              0,
+              4
+            ],
+            "distinct": 5,
+            "keyboard": [
+              "3",
+              "1"
+            ]
+          }
+        }
+      ]
+    },
+    "R04": {
+      "state": "partial",
+      "checks": [
+        {
+          "layer": "Electron renderer",
+          "outcome": "observed",
+          "description": "Open and refold one unit while its neighbor and global level stay Key"
+        }
+      ]
+    },
+    "R05": {
+      "state": "partial",
+      "checks": [
+        {
+          "layer": "Electron renderer",
+          "outcome": "observed",
+          "description": "Topic toggles between cards and a populated mind map"
+        }
+      ]
+    },
+    "R06": {
+      "state": "partial",
+      "checks": [
+        {
+          "layer": "Electron renderer",
+          "outcome": "observed",
+          "description": "Math, wide table, Mermaid and packaged figure render in Full",
+          "observed": {
+            "columns": 13,
+            "scrollWidth": 1169,
+            "clientWidth": 730,
+            "frame": "fbody",
+            "pan": 120,
+            "math": 2,
+            "diagram": true,
+            "image": [
+              96,
+              36
+            ],
+            "markers": [
+              "1.",
+              "1.",
+              "2."
+            ],
+            "equation": "Q=x2+1Q = x^2 + 1Q=x2+1(1)"
+          }
+        }
+      ]
+    },
+    "R07": {
+      "state": "partial",
+      "checks": [
+        {
+          "layer": "Electron renderer",
+          "outcome": "observed",
+          "description": "Math, wide table, Mermaid and packaged figure render in Full",
+          "observed": {
+            "columns": 13,
+            "scrollWidth": 1169,
+            "clientWidth": 730,
+            "frame": "fbody",
+            "pan": 120,
+            "math": 2,
+            "diagram": true,
+            "image": [
+              96,
+              36
+            ],
+            "markers": [
+              "1.",
+              "1.",
+              "2."
+            ],
+            "equation": "Q=x2+1Q = x^2 + 1Q=x2+1(1)"
+          }
+        },
+        {
+          "layer": "Electron renderer",
+          "outcome": "observed",
+          "description": "Wide table scroll advances independently of semantic level",
+          "observed": {
+            "scrolled": 120,
+            "frame": "fbody"
+          }
+        }
+      ]
+    },
+    "R08": {
+      "state": "partial",
+      "checks": [
+        {
+          "layer": "Electron renderer",
+          "outcome": "observed",
+          "description": "PNG opens in the figure lightbox and closes with Escape"
+        }
+      ]
+    },
+    "R09": {
+      "state": "unrun",
+      "checks": []
+    },
+    "R10": {
+      "state": "partial",
+      "checks": [
+        {
+          "layer": "Electron renderer",
+          "outcome": "observed",
+          "description": "Open and refold one unit while its neighbor and global level stay Key"
+        }
+      ]
+    },
+    "R11": {
+      "state": "partial",
+      "checks": [
+        {
+          "layer": "Electron renderer",
+          "outcome": "observed",
+          "description": "Find opens an omitted Full-text phrase while global level stays Key",
+          "observed": {
+            "hits": 1,
+            "globalLevel": "Key"
+          }
+        }
+      ]
+    },
+    "R12": {
+      "state": "unrun",
+      "checks": []
+    },
+    "R13": {
+      "state": "partial",
+      "checks": [
+        {
+          "layer": "Electron renderer",
+          "outcome": "observed",
+          "description": "Stored German renders, missing paragraphs fall back and gap action is visible",
+          "observed": {
+            "language": "Deutsch\n8 untranslated",
+            "missing": 8,
+            "action": "↻ Die 8 fehlenden Absätze übersetzen\nDeutsch"
+          }
+        }
+      ]
+    },
+    "R14": {
+      "state": "partial",
+      "checks": [
+        {
+          "layer": "Electron renderer",
+          "outcome": "observed",
+          "description": "Stored German renders, missing paragraphs fall back and gap action is visible",
+          "observed": {
+            "language": "Deutsch\n8 untranslated",
+            "missing": 8,
+            "action": "↻ Die 8 fehlenden Absätze übersetzen\nDeutsch"
+          }
+        }
+      ]
+    },
+    "R15": {
+      "state": "partial",
+      "checks": [
+        {
+          "layer": "Electron renderer + sidecar",
+          "outcome": "observed",
+          "description": "Cached original bytes match, PDF.js draws the page and finds a text match",
+          "observed": {
+            "units": 9,
+            "found": 3,
+            "words": 57,
+            "canvases": [
+              [
+                1026,
+                1328
+              ],
+              [
+                1328,
+                1026
+              ]
+            ],
+            "originalSha256": "29a13f635a1b8179ff21a7791bc4b603e226865900ad0d4cf2338ecfcbe1fea6"
+          }
+        }
+      ]
+    },
+    "R16": {
+      "state": "partial",
+      "checks": [
+        {
+          "layer": "Electron renderer + sidecar",
+          "outcome": "observed",
+          "description": "Cached original bytes match, PDF.js draws the page and finds a text match",
+          "observed": {
+            "units": 9,
+            "found": 3,
+            "words": 57,
+            "canvases": [
+              [
+                1026,
+                1328
+              ],
+              [
+                1328,
+                1026
+              ]
+            ],
+            "originalSha256": "29a13f635a1b8179ff21a7791bc4b603e226865900ad0d4cf2338ecfcbe1fea6"
+          }
+        }
+      ]
+    },
+    "R17": {
+      "state": "unrun",
+      "checks": []
+    },
+    "R18": {
+      "state": "partial",
+      "checks": [
+        {
+          "layer": "Electron renderer",
+          "outcome": "observed",
+          "description": "Focus mode enters by keyboard and exits with Escape"
+        }
+      ]
+    },
+    "R19": {
+      "state": "partial",
+      "checks": [
+        {
+          "layer": "bundled sidecar",
+          "outcome": "observed",
+          "description": "Edit a Markdown source in place and retain the anchored note",
+          "observed": {
+            "paper": "md-field-journal-5fe3375b",
+            "note": "n-journal",
+            "anchor": {
+              "unit": "p-c23e6527",
+              "section": "sec-station",
+              "lang": "en",
+              "level": 4,
+              "tokens": [
+                1,
+                2
+              ],
+              "sents": [
+                0
+              ],
+              "quote": {
+                "exact": "river survey",
+                "prefix": "The ",
+                "suffix": " sampled five tributaries."
+              }
+            }
+          }
+        }
+      ]
+    },
+    "R20": {
+      "state": "partial",
+      "checks": [
+        {
+          "layer": "bundled sidecar",
+          "outcome": "observed",
+          "description": "Correct an existing translation and retain the other sentences",
+          "observed": {
+            "changed": 1
+          }
+        }
+      ]
+    },
+    "R21": {
+      "state": "unrun",
+      "checks": []
+    },
+    "R22": {
+      "state": "partial",
+      "checks": [
+        {
+          "layer": "Electron renderer + sidecar",
+          "outcome": "observed",
+          "description": "Notes menu reads seeded marks, legacy thread and lost anchor",
+          "observed": {
+            "ids": [
+              "n-survey",
+              "n-whole",
+              "n-overlap",
+              "n-lost",
+              "n-ask",
+              "n-legacy"
+            ],
+            "legacyMenuText": "What was sampled?\nThe river.\n“river survey”\n×"
+          }
+        },
+        {
+          "layer": "bundled sidecar",
+          "outcome": "observed",
+          "description": "Edit a Markdown source in place and retain the anchored note",
+          "observed": {
+            "paper": "md-field-journal-5fe3375b",
+            "note": "n-journal",
+            "anchor": {
+              "unit": "p-c23e6527",
+              "section": "sec-station",
+              "lang": "en",
+              "level": 4,
+              "tokens": [
+                1,
+                2
+              ],
+              "sents": [
+                0
+              ],
+              "quote": {
+                "exact": "river survey",
+                "prefix": "The ",
+                "suffix": " sampled five tributaries."
+              }
+            }
+          }
+        }
+      ]
+    },
+    "R23": {
+      "state": "partial",
+      "checks": [
+        {
+          "layer": "Electron renderer + sidecar",
+          "outcome": "observed",
+          "description": "Notes menu reads seeded marks, legacy thread and lost anchor",
+          "observed": {
+            "ids": [
+              "n-survey",
+              "n-whole",
+              "n-overlap",
+              "n-lost",
+              "n-ask",
+              "n-legacy"
+            ],
+            "legacyMenuText": "What was sampled?\nThe river.\n“river survey”\n×"
+          }
+        }
+      ]
+    },
+    "R24": {
+      "state": "partial",
+      "checks": [
+        {
+          "layer": "Electron renderer + sidecar",
+          "outcome": "observed",
+          "description": "Notes menu reads seeded marks, legacy thread and lost anchor",
+          "observed": {
+            "ids": [
+              "n-survey",
+              "n-whole",
+              "n-overlap",
+              "n-lost",
+              "n-ask",
+              "n-legacy"
+            ],
+            "legacyMenuText": "What was sampled?\nThe river.\n“river survey”\n×"
+          }
+        }
+      ]
+    },
+    "R25": {
+      "state": "partial",
+      "checks": [
+        {
+          "layer": "Electron renderer + sidecar",
+          "outcome": "observed",
+          "description": "Notes menu reads seeded marks, legacy thread and lost anchor",
+          "observed": {
+            "ids": [
+              "n-survey",
+              "n-whole",
+              "n-overlap",
+              "n-lost",
+              "n-ask",
+              "n-legacy"
+            ],
+            "legacyMenuText": "What was sampled?\nThe river.\n“river survey”\n×"
+          }
+        },
+        {
+          "layer": "bundled sidecar",
+          "outcome": "observed",
+          "description": "Edit a Markdown source in place and retain the anchored note",
+          "observed": {
+            "paper": "md-field-journal-5fe3375b",
+            "note": "n-journal",
+            "anchor": {
+              "unit": "p-c23e6527",
+              "section": "sec-station",
+              "lang": "en",
+              "level": 4,
+              "tokens": [
+                1,
+                2
+              ],
+              "sents": [
+                0
+              ],
+              "quote": {
+                "exact": "river survey",
+                "prefix": "The ",
+                "suffix": " sampled five tributaries."
+              }
+            }
+          }
+        }
+      ]
+    },
+    "R26": {
+      "state": "partial",
+      "checks": [
+        {
+          "layer": "Electron renderer + sidecar",
+          "outcome": "observed",
+          "description": "Notes menu reads seeded marks, legacy thread and lost anchor",
+          "observed": {
+            "ids": [
+              "n-survey",
+              "n-whole",
+              "n-overlap",
+              "n-lost",
+              "n-ask",
+              "n-legacy"
+            ],
+            "legacyMenuText": "What was sampled?\nThe river.\n“river survey”\n×"
+          }
+        }
+      ]
+    },
+    "R27": {
+      "state": "partial",
+      "checks": [
+        {
+          "layer": "Electron renderer + sidecar",
+          "outcome": "observed",
+          "description": "Notes menu reads seeded marks, legacy thread and lost anchor",
+          "observed": {
+            "ids": [
+              "n-survey",
+              "n-whole",
+              "n-overlap",
+              "n-lost",
+              "n-ask",
+              "n-legacy"
+            ],
+            "legacyMenuText": "What was sampled?\nThe river.\n“river survey”\n×"
+          }
+        }
+      ]
+    },
+    "R28": {
+      "state": "partial",
+      "checks": [
+        {
+          "layer": "Electron renderer",
+          "outcome": "observed",
+          "description": "Cross-library notebook loads the fixture note",
+          "observed": {
+            "fixtureNote": "Calibration checked in the field."
+          }
+        }
+      ]
+    },
+    "R29": {
+      "state": "unrun",
+      "checks": []
+    },
+    "R30": {
+      "state": "partial",
+      "checks": [
+        {
+          "layer": "bundled sidecar",
+          "outcome": "observed",
+          "description": "Raw Obsidian Markdown and local reading record retain the selected note",
+          "observed": {
+            "paper": "md-reading-record-2026-01-01-6ac0acb7",
+            "note": "n-survey"
+          }
+        }
+      ]
+    },
+    "R31": {
+      "state": "partial",
+      "checks": [
+        {
+          "layer": "bundled sidecar",
+          "outcome": "observed",
+          "description": "Create, edit, then remove a record template"
+        }
+      ]
+    },
+    "R32": {
+      "state": "partial",
+      "checks": [
+        {
+          "layer": "bundled sidecar + Electron file renderer",
+          "outcome": "observed",
+          "description": "Export HTML with notes, languages and original and open it as a local file",
+          "observed": {
+            "app": false,
+            "notes": 6,
+            "hasPdf": true,
+            "translated": [
+              "de"
+            ],
+            "rendererHttpBlocked": true
+          }
+        }
+      ]
+    },
+    "R33": {
+      "state": "unrun",
+      "checks": []
+    },
+    "R34": {
+      "state": "unrun",
+      "checks": []
+    },
+    "R35": {
+      "state": "unrun",
+      "checks": []
+    },
+    "R36": {
+      "state": "unrun",
+      "checks": []
+    },
+    "R37": {
+      "state": "partial",
+      "checks": [
+        {
+          "layer": "bundled sidecar",
+          "outcome": "observed",
+          "description": "Raw Obsidian Markdown and local reading record retain the selected note",
+          "observed": {
+            "paper": "md-reading-record-2026-01-01-6ac0acb7",
+            "note": "n-survey"
+          }
+        }
+      ]
+    },
+    "R38": {
+      "state": "partial",
+      "checks": [
+        {
+          "layer": "bundled sidecar + Electron file renderer",
+          "outcome": "observed",
+          "description": "Export HTML with notes, languages and original and open it as a local file",
+          "observed": {
+            "app": false,
+            "notes": 6,
+            "hasPdf": true,
+            "translated": [
+              "de"
+            ],
+            "rendererHttpBlocked": true
+          }
+        }
+      ]
+    },
+    "R39": {
+      "state": "unrun",
+      "checks": []
+    },
+    "R40": {
+      "state": "unrun",
+      "checks": []
+    },
+    "R41": {
+      "state": "partial",
+      "checks": [
+        {
+          "layer": "Electron renderer + sidecar",
+          "outcome": "observed",
+          "description": "Landing file input imports XLSX and opens the displayed Office cells",
+          "observed": {
+            "id": "doc-19a027049cd66071",
+            "cells": [
+              [
+                "Station",
+                "Count"
+              ],
+              [
+                "Offline",
+                "24"
+              ]
+            ]
+          }
+        },
+        {
+          "layer": "Electron renderer + sidecar",
+          "outcome": "observed",
+          "description": "Landing file input converts a new PDF and opens its extracted text",
+          "observed": {
+            "id": "pdf-5c438ae07b0eb385",
+            "originalSha256": "5c438ae07b0eb3856fcbbf65816c954f6294bcbd3533a058c748fa1b7d945b03"
+          }
+        }
+      ]
+    },
+    "R42": {
+      "state": "partial",
+      "checks": [
+        {
+          "layer": "Electron renderer",
+          "outcome": "observed",
+          "description": "Library search and sort expose the restored renamed document"
+        }
+      ]
+    },
+    "R43": {
+      "state": "unrun",
+      "checks": []
+    },
+    "R44": {
+      "state": "partial",
+      "checks": [
+        {
+          "layer": "bundled sidecar",
+          "outcome": "observed",
+          "description": "Nested folder and title survive batch trash and restore with original and notes",
+          "observed": {
+            "restored": [
+              "pdf-29a13f635a1b8179",
+              "md-control-e0c20c8f"
+            ],
+            "name": "Named river survey",
+            "folder": "Field work / Station one"
+          }
+        }
+      ]
+    },
+    "R45": {
+      "state": "partial",
+      "checks": [
+        {
+          "layer": "bundled sidecar",
+          "outcome": "observed",
+          "description": "Nested folder and title survive batch trash and restore with original and notes",
+          "observed": {
+            "restored": [
+              "pdf-29a13f635a1b8179",
+              "md-control-e0c20c8f"
+            ],
+            "name": "Named river survey",
+            "folder": "Field work / Station one"
+          }
+        }
+      ]
+    },
+    "R46": {
+      "state": "partial",
+      "checks": [
+        {
+          "layer": "bundled sidecar",
+          "outcome": "observed",
+          "description": "Nested folder and title survive batch trash and restore with original and notes",
+          "observed": {
+            "restored": [
+              "pdf-29a13f635a1b8179",
+              "md-control-e0c20c8f"
+            ],
+            "name": "Named river survey",
+            "folder": "Field work / Station one"
+          }
+        }
+      ]
+    },
+    "R47": {
+      "state": "unrun",
+      "checks": []
+    },
+    "R48": {
+      "state": "unrun",
+      "checks": []
+    },
+    "R49": {
+      "state": "unrun",
+      "checks": []
+    },
+    "R50": {
+      "state": "unrun",
+      "checks": []
+    },
+    "R51": {
+      "state": "unrun",
+      "checks": []
+    },
+    "R52": {
+      "state": "partial",
+      "checks": [
+        {
+          "layer": "bundled CLI",
+          "outcome": "observed",
+          "description": "PNG without the optional engine reports the conversion dependency",
+          "observed": "This picture needs the PDF engine: python3 -m textfold engine install"
+        }
+      ]
+    },
+    "R53": {
+      "state": "partial",
+      "checks": [
+        {
+          "layer": "bundled sidecar",
+          "outcome": "observed",
+          "description": "Storage route reports the scratch library",
+          "observed": {
+            "backend": "local",
+            "path": "<scratch>/library",
+            "pending": "",
+            "mode": "copy",
+            "error": ""
+          }
+        }
+      ]
+    },
+    "R54": {
+      "state": "unrun",
+      "checks": []
+    },
+    "R55": {
+      "state": "partial",
+      "checks": [
+        {
+          "layer": "Electron renderer + preload",
+          "outcome": "observed",
+          "description": "Installed BrowserWindow boots its bundled sidecar and reports its version",
+          "observed": {
+            "version": "0.10.58",
+            "viewport": {
+              "width": 1498,
+              "height": 1611,
+              "scale": 2
+            }
+          }
+        }
+      ]
+    },
+    "R56": {
+      "state": "unrun",
+      "checks": []
+    },
+    "R57": {
+      "state": "partial",
+      "checks": [
+        {
+          "layer": "Electron renderer + preload",
+          "outcome": "observed",
+          "description": "Installed BrowserWindow boots its bundled sidecar and reports its version",
+          "observed": {
+            "version": "0.10.58",
+            "viewport": {
+              "width": 1498,
+              "height": 1611,
+              "scale": 2
+            }
+          }
+        }
+      ]
+    },
+    "R58": {
+      "state": "unrun",
+      "checks": []
+    },
+    "R59": {
+      "state": "unrun",
+      "checks": []
+    },
+    "R60": {
+      "state": "unrun",
+      "checks": []
+    },
+    "E01": {
+      "state": "partial",
+      "checks": [
+        {
+          "layer": "bundled CLI",
+          "outcome": "observed",
+          "description": "Rich Markdown imports with locally derived levels",
+          "observed": {
+            "id": "md-river-survey-field-notes-c45070e6",
+            "levels": [
+              "topic",
+              "takeaway",
+              "key",
+              "brief",
+              "full"
+            ],
+            "provenance": {
+              "made_with": "TextFold 0.10.58",
+              "exported": "2026-12-02T05:28:42Z",
+              "ai_generated": false,
+              "model": "",
+              "levels_made": "",
+              "local": true
+            }
+          }
+        }
+      ]
+    },
+    "E02": {
+      "state": "unrun",
+      "checks": []
+    },
+    "E03": {
+      "state": "unrun",
+      "checks": []
+    },
+    "E04": {
+      "state": "unrun",
+      "checks": []
+    },
+    "E05": {
+      "state": "partial",
+      "checks": [
+        {
+          "layer": "bundled CLI",
+          "outcome": "observed",
+          "description": "Text PDF conversion retains the original bytes",
+          "observed": {
+            "id": "pdf-5c438ae07b0eb385",
+            "originalSha256": "5c438ae07b0eb3856fcbbf65816c954f6294bcbd3533a058c748fa1b7d945b03",
+            "extractedText": "Survey method Observations The river survey measured water clarity The reference curve uses a square term. across four tributaries. The survey gate was viewed from above. The ultraviolet sentinel remained outside the reported mean. The survey gate.",
+            "contiguousLeftColumn": false,
+            "keptFootnote": false,
+            "keptRotatedPageText": false
+          }
+        },
+        {
+          "layer": "Electron renderer + sidecar",
+          "outcome": "observed",
+          "description": "Landing file input converts a new PDF and opens its extracted text",
+          "observed": {
+            "id": "pdf-5c438ae07b0eb385",
+            "originalSha256": "5c438ae07b0eb3856fcbbf65816c954f6294bcbd3533a058c748fa1b7d945b03"
+          }
+        }
+      ]
+    },
+    "E06": {
+      "state": "partial",
+      "checks": [
+        {
+          "layer": "bundled CLI",
+          "outcome": "observed",
+          "description": "PNG without the optional engine reports the conversion dependency",
+          "observed": "This picture needs the PDF engine: python3 -m textfold engine install"
+        }
+      ]
+    },
+    "E07": {
+      "state": "partial",
+      "checks": [
+        {
+          "layer": "bundled CLI",
+          "outcome": "observed",
+          "description": "Table-only XLSX survives in stored HTML and original, public JSON omits cells",
+          "observed": {
+            "id": "doc-19a027049cd66071",
+            "cells": [
+              "Offline",
+              "24"
+            ],
+            "publicUnits": 0
+          }
+        },
+        {
+          "layer": "bundled CLI",
+          "outcome": "observed",
+          "description": "DOCX import keeps its OMML square term and original bytes",
+          "observed": {
+            "id": "doc-c39b8b0b777d79cc",
+            "full": "The calibration formula is $x^{2}$."
+          }
+        },
+        {
+          "layer": "Electron renderer + sidecar",
+          "outcome": "observed",
+          "description": "Landing file input imports XLSX and opens the displayed Office cells",
+          "observed": {
+            "id": "doc-19a027049cd66071",
+            "cells": [
+              [
+                "Station",
+                "Count"
+              ],
+              [
+                "Offline",
+                "24"
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    "E08": {
+      "state": "partial",
+      "checks": [
+        {
+          "layer": "Electron renderer",
+          "outcome": "observed",
+          "description": "Level buttons and keyboard switch between five distinct views",
+          "observed": {
+            "levels": [
+              4,
+              3,
+              2,
+              1,
+              0,
+              4
+            ],
+            "distinct": 5,
+            "keyboard": [
+              "3",
+              "1"
+            ]
+          }
+        },
+        {
+          "layer": "bundled sidecar",
+          "outcome": "observed",
+          "description": "Prepared layers expose stored provenance, exact author evidence and a relation",
+          "observed": {
+            "brief": [
+              "The river survey measured water clarity across four tributaries."
+            ],
+            "evidence": [
+              0
+            ],
+            "model": "fixture/manual"
+          }
+        },
+        {
+          "layer": "Electron renderer",
+          "outcome": "observed",
+          "description": "Stored German renders, missing paragraphs fall back and gap action is visible",
+          "observed": {
+            "language": "Deutsch\n8 untranslated",
+            "missing": 8,
+            "action": "↻ Die 8 fehlenden Absätze übersetzen\nDeutsch"
+          }
+        }
+      ]
+    },
+    "E09": {
+      "state": "partial",
+      "checks": [
+        {
+          "layer": "Electron renderer",
+          "outcome": "observed",
+          "description": "Stored German renders, missing paragraphs fall back and gap action is visible",
+          "observed": {
+            "language": "Deutsch\n8 untranslated",
+            "missing": 8,
+            "action": "↻ Die 8 fehlenden Absätze übersetzen\nDeutsch"
+          }
+        }
+      ]
+    },
+    "E10": {
+      "state": "unrun",
+      "checks": []
+    },
+    "E11": {
+      "state": "partial",
+      "checks": [
+        {
+          "layer": "Electron renderer + sidecar",
+          "outcome": "observed",
+          "description": "Notes menu reads seeded marks, legacy thread and lost anchor",
+          "observed": {
+            "ids": [
+              "n-survey",
+              "n-whole",
+              "n-overlap",
+              "n-lost",
+              "n-ask",
+              "n-legacy"
+            ],
+            "legacyMenuText": "What was sampled?\nThe river.\n“river survey”\n×"
+          }
+        },
+        {
+          "layer": "Electron renderer",
+          "outcome": "observed",
+          "description": "Cross-library notebook loads the fixture note",
+          "observed": {
+            "fixtureNote": "Calibration checked in the field."
+          }
+        }
+      ]
+    },
+    "E12": {
+      "state": "unrun",
+      "checks": []
+    },
+    "E13": {
+      "state": "partial",
+      "checks": [
+        {
+          "layer": "bundled sidecar",
+          "outcome": "observed",
+          "description": "Raw Obsidian Markdown and local reading record retain the selected note",
+          "observed": {
+            "paper": "md-reading-record-2026-01-01-6ac0acb7",
+            "note": "n-survey"
+          }
+        }
+      ]
+    },
+    "E14": {
+      "state": "unrun",
+      "checks": []
+    },
+    "E15": {
+      "state": "partial",
+      "checks": [
+        {
+          "layer": "bundled CLI",
+          "outcome": "observed",
+          "description": "Rich Markdown imports with locally derived levels",
+          "observed": {
+            "id": "md-river-survey-field-notes-c45070e6",
+            "levels": [
+              "topic",
+              "takeaway",
+              "key",
+              "brief",
+              "full"
+            ],
+            "provenance": {
+              "made_with": "TextFold 0.10.58",
+              "exported": "2026-12-02T05:28:42Z",
+              "ai_generated": false,
+              "model": "",
+              "levels_made": "",
+              "local": true
+            }
+          }
+        }
+      ]
+    }
+  },
+  "errors": [],
+  "rendererErrors": []
+}

@@ -1,0 +1,7 @@
+(version 1)
+(allow default)
+(deny file-read* (subpath (param "REAL_HOME")))
+(deny file-write* (require-not (require-any (subpath (param "SCRATCH")) (subpath (param "DARWIN_TEMP")))))
+(deny network-outbound (remote ip "*:*"))
+(allow network-outbound (remote ip "localhost:*"))
+(deny mach-lookup (global-name "com.apple.securityd") (global-name "com.apple.secd"))

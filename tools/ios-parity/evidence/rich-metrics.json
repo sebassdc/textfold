@@ -1,0 +1,19 @@
+{
+  "columns": 13,
+  "scrollWidth": 1169,
+  "clientWidth": 730,
+  "frame": "fbody",
+  "pan": 120,
+  "math": 2,
+  "diagram": true,
+  "image": [
+    96,
+    36
+  ],
+  "markers": [
+    "1.",
+    "1.",
+    "2."
+  ],
+  "equation": "Q=x2+1Q = x^2 + 1Q=x2+1(1)"
+}

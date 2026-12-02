@@ -1,0 +1,67 @@
+{
+  "format": "textfold/doc",
+  "version": 0,
+  "id": "doc-c39b8b0b777d79cc",
+  "lang": "en",
+  "title": "calibration",
+  "authors": [],
+  "date": "",
+  "source": {
+    "kind": "file",
+    "url": "",
+    "snapshot": "2026-12-02",
+    "label": "Word · calibration.docx",
+    "license": ""
+  },
+  "levels": [
+    "topic",
+    "takeaway",
+    "key",
+    "brief",
+    "full"
+  ],
+  "written": [
+    "topic",
+    "takeaway",
+    "key"
+  ],
+  "provenance": {
+    "made_with": "TextFold 0.10.58",
+    "exported": "2026-12-02T05:28:44Z",
+    "ai_generated": false,
+    "model": "",
+    "levels_made": "",
+    "local": true
+  },
+  "sections": [
+    {
+      "id": "abstract",
+      "num": "",
+      "title": "",
+      "depth": 1,
+      "takeaway": "",
+      "topic": "",
+      "units": [
+        {
+          "id": "u0",
+          "kind": "paragraph",
+          "role": "context",
+          "full": "The calibration formula is $x^{2}$.",
+          "sentences": [
+            "The calibration formula is $x^{2}$."
+          ],
+          "brief": [
+            "The calibration formula is $x^{2}$."
+          ],
+          "evidence": [
+            0
+          ],
+          "key": "The calibration formula is $x^{2}$.",
+          "takeaway": "The calibration formula is $x^{2}$",
+          "topic": "The calibration formula"
+        }
+      ]
+    }
+  ],
+  "links": []
+}

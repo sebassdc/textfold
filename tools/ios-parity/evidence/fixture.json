@@ -1,0 +1,15 @@
+{
+  "paper": "pdf-29a13f635a1b8179",
+  "first": "p-5ad62eaf",
+  "second": "p-f6776430",
+  "section": "sec-survey-method",
+  "translationGaps": 8,
+  "files": {
+    "paper.md": "e2a3ea522df3d5a4728cd2ee27d7f01071fbefc55b75d592b59227585d0392e4",
+    "gate.png": "e57b589adddca58195563581dc5516a6ce556fd3152a4c695dca67fa2ac30348",
+    "original.pdf": "29a13f635a1b8179ff21a7791bc4b603e226865900ad0d4cf2338ecfcbe1fea6",
+    "convert.pdf": "5c438ae07b0eb3856fcbbf65816c954f6294bcbd3533a058c748fa1b7d945b03",
+    "readings.xlsx": "19a027049cd660717dd39809e782bf6ed4831ed0ec6fc8473260ea6bdf61f94a",
+    "calibration.docx": "c39b8b0b777d79ccac3d5278a96f006fd19cf219ab6ddace4cdf68067eaa518b"
+  }
+}

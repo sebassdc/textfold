@@ -1,0 +1,96 @@
+{
+  "format": "textfold/doc",
+  "version": 0,
+  "id": "pdf-5c438ae07b0eb385",
+  "lang": "en",
+  "title": "River survey field notes",
+  "authors": [],
+  "date": "",
+  "source": {
+    "kind": "pdf",
+    "url": "",
+    "snapshot": "2026-12-02",
+    "label": "PDF · convert.pdf",
+    "license": ""
+  },
+  "levels": [
+    "topic",
+    "takeaway",
+    "key",
+    "brief",
+    "full"
+  ],
+  "written": [
+    "topic",
+    "takeaway",
+    "key"
+  ],
+  "provenance": {
+    "made_with": "TextFold 0.10.58",
+    "exported": "2026-12-02T05:28:42Z",
+    "ai_generated": false,
+    "model": "",
+    "levels_made": "",
+    "local": true
+  },
+  "sections": [
+    {
+      "id": "abstract",
+      "num": "",
+      "title": "",
+      "depth": 1,
+      "takeaway": "",
+      "topic": "",
+      "units": [
+        {
+          "id": "u0",
+          "kind": "paragraph",
+          "role": "context",
+          "full": "Survey method Observations The river survey measured water clarity The reference curve uses a square term. across four tributaries. The survey gate was viewed from above. The ultraviolet sentinel remained outside the reported mean.",
+          "sentences": [
+            "Survey method Observations The river survey measured water clarity The reference curve uses a square term. across four tributaries.",
+            "The survey gate was viewed from above.",
+            "The ultraviolet sentinel remained outside the reported mean."
+          ],
+          "brief": [
+            "Survey method Observations The river survey measured water clarity The reference curve uses a square term. across four tributaries."
+          ],
+          "evidence": [
+            0
+          ],
+          "key": "Survey method Observations The river survey measured water clarity The reference curve uses a square term. across four tributaries.",
+          "takeaway": "Survey method Observations The river survey measured water clarity The reference curve uses a",
+          "topic": "Survey method Observations"
+        },
+        {
+          "id": "fig2.cap",
+          "kind": "caption",
+          "role": "context",
+          "full": "The survey gate.",
+          "sentences": [
+            "The survey gate."
+          ],
+          "brief": [
+            "The survey gate."
+          ],
+          "evidence": [
+            0
+          ],
+          "key": "The survey gate.",
+          "takeaway": "The survey gate",
+          "topic": "The survey gate"
+        }
+      ]
+    },
+    {
+      "id": "sec-rotated-field-log-the-second-page-is-rotated",
+      "num": "",
+      "title": "Rotated field log The second page is rotated.",
+      "depth": 1,
+      "takeaway": "",
+      "topic": "",
+      "units": []
+    }
+  ],
+  "links": []
+}
