@@ -1,0 +1,33 @@
+{
+  "format": "textfold/notes",
+  "version": 1,
+  "paper": {
+    "id": "md-reading-the-river-362dc972",
+    "version": "",
+    "title": "Reading the River",
+    "url": ""
+  },
+  "notes": [
+    {
+      "id": "n-example-gauge",
+      "kind": "note",
+      "created": "2026-12-02T00:00:00Z",
+      "updated": "2026-12-02T00:00:00Z",
+      "anchor": {
+        "unit": "p-dec59901",
+        "section": "sec-the-gauge",
+        "lang": "en",
+        "level": 4,
+        "tokens": [0, 2],
+        "sents": [0],
+        "quote": {
+          "exact": "A river gauge",
+          "prefix": "",
+          "suffix": " records the height of the water every m"
+        }
+      },
+      "text": "Start here to see how the readings were taken.",
+      "thread": []
+    }
+  ]
+}
