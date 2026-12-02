@@ -99,9 +99,8 @@ public actor IntelligenceEngine {
         try validate(units)
         guard let provider else { return [] }
         return try units.compactMap { unit in
-            let key = try store.makeKey(
-                documentID: documentID, providerID: provider.id, operation: .fold, input: unit
-            )
+            let request = try foldRequest(unit, policy: FoldPolicy(unit: unit))
+            let key = try foldKey(documentID: documentID, provider: provider, unit: unit, request: request)
             return try store.read(FoldResult.self, key: key)
         }
     }
@@ -129,29 +128,58 @@ public actor IntelligenceEngine {
 
     private func fold(documentID: String, unit: SourceUnit) async throws -> FoldResult {
         guard let provider else { return unit.firstSentenceFold }
-        let key = try store.makeKey(
-            documentID: documentID, providerID: provider.id, operation: .fold, input: unit
-        )
+        let policy = FoldPolicy(unit: unit)
+        let request = try foldRequest(unit, policy: policy)
+        let key = try foldKey(documentID: documentID, provider: provider, unit: unit, request: request)
         if let saved = try store.read(FoldResult.self, key: key) { return saved }
 
         let reply: FoldReply
         do {
-            reply = try await generate(
-                FoldReply.self, .fold, FoldInput(sentences: numbered(unit.sentences)), with: provider
-            )
+            reply = try await generate(FoldReply.self, request, with: provider)
         } catch IntelligenceError.modelUnavailable {
             try Task.checkCancellation()
             return unit.firstSentenceFold
         }
-        let lines = try writtenLines(topic: reply.topic, takeaway: reply.takeaway, reason: reply.reason)
-        guard (1...3).contains(reply.evidence.count) else { throw IntelligenceError.invalidResponse }
-        let result = FoldResult(
-            unitID: unit.id, topic: lines.topic, takeaway: lines.takeaway, reason: lines.reason,
-            full: unit.full, citations: try resolve(reply.evidence.sorted(), unit.citations),
-            provenance: .model(provider.name)
-        )
+        let topic = reply.topic.trimmed
+        let takeaway = reply.takeaway.trimmed
+        let reason = reply.reason.trimmed
+        guard (1...(unit.sentences.count >= 7 ? 3 : 2)).contains(reply.evidence.count) else {
+            throw IntelligenceError.invalidResponse
+        }
+        let citations = try resolve(reply.evidence.sorted(), unit.citations)
+        let result: FoldResult
+        if topic.isEmpty, takeaway.isEmpty, reason.isEmpty {
+            result = unit.firstSentenceFold
+        } else {
+            guard !topic.isEmpty, !topic.contains(where: \.isNewline),
+                  takeaway.range(of: topic, options: .literal) != nil,
+                  policy.length(topic) <= policy.topicLimit,
+                  policy.length(takeaway) <= policy.takeawayLimit, isSingleSentence(takeaway),
+                  reason.isEmpty || (policy.length(reason) <= policy.reasonLimit && isSingleSentence(reason)) else {
+                throw IntelligenceError.invalidResponse
+            }
+            result = FoldResult(
+                unitID: unit.id, topic: topic, takeaway: takeaway, reason: reason.isEmpty ? nil : reason,
+                full: unit.full, citations: citations, provenance: .model(provider.name)
+            )
+        }
         try store.write(result, key: key)
         return result
+    }
+
+    private func foldRequest(_ unit: SourceUnit, policy: FoldPolicy) throws -> ModelRequest {
+        let input = FoldInput(sentences: numbered(unit.sentences))
+        let json = String(decoding: try JSONEncoder().encode(input), as: UTF8.self)
+        return ModelRequest(operation: .fold, inputJSON: json, foldRules: policy.instructions)
+    }
+
+    private func foldKey(
+        documentID: String, provider: any ModelProvider, unit: SourceUnit, request: ModelRequest
+    ) throws -> String {
+        try store.makeKey(
+            documentID: documentID, providerID: provider.id, operation: .fold,
+            input: FoldCacheInput(unit: unit, prompt: request.responseInstructions)
+        )
     }
 
     private func generate<Reply: Decodable, Input: Encodable>(
@@ -159,7 +187,14 @@ public actor IntelligenceEngine {
     ) async throws -> Reply {
         try Task.checkCancellation()
         let json = String(decoding: try JSONEncoder().encode(input), as: UTF8.self)
-        let data = try await provider.generate(ModelRequest(operation: operation, inputJSON: json))
+        return try await generate(type, ModelRequest(operation: operation, inputJSON: json), with: provider)
+    }
+
+    private func generate<Reply: Decodable>(
+        _ type: Reply.Type, _ request: ModelRequest, with provider: any ModelProvider
+    ) async throws -> Reply {
+        try Task.checkCancellation()
+        let data = try await provider.generate(request)
         try Task.checkCancellation()
         guard let reply = try? JSONDecoder().decode(type, from: data) else {
             throw IntelligenceError.invalidResponse
@@ -230,6 +265,11 @@ private func numbered(_ sentences: [EvidenceSentence]) -> [NumberedSentence] {
 
 private struct FoldInput: Encodable {
     let sentences: [NumberedSentence]
+}
+
+private struct FoldCacheInput: Encodable {
+    let unit: SourceUnit
+    let prompt: String
 }
 
 private struct AskInput: Encodable {

@@ -56,11 +56,39 @@ let answer = try await engine.ask(
 - `TranslationResult` maps each translated sentence to its original citation. The engine checks complete coverage and exact counts of protected spans. Pass a source-language model fold to translate its written lines and retain its evidence links. `brief` contains the translated evidence sentences when a fold is supplied.
 - `AskAnswer` carries the question, answer, and original citations. An unanswered turn has `answered == false` and empty citations. Save the turns in the reader's conversation record and supply earlier `AskTurn` values as `history`. Give Ask the relevant passages when the entire document exceeds the model's context.
 
+## Fold quality relative to desktop
+
+The native unit prompt follows the unit instructions in [the desktop ladder](../../textfold/ladder.py).
+Takeaway, reason, and topic are capped at 14, 22, and 3 words, or 40, 60, and 8 characters for
+Han- or kana-heavy units. The desktop prompt chooses its budget from the document. The native API
+receives independent units and chooses from each unit, so mixed-language sections can use different
+budgets on desktop and native. Native word limits use Apple's language-aware tokenizer and native
+character limits count non-whitespace graphemes. The runtime prompt stays in the Swift package
+because the desktop rules are Python code with desktop metadata dependencies. The package tests
+exercise the mirrored budgets through the fold entry point.
+
+- Desktop gives the model the title, abstract, marked outline, heading, sibling units in reading order,
+  caption and environment metadata, and section tables. Native sees one numbered unit at a time.
+  It cannot resolve references across units, use table findings, or coordinate unit takeaways so they
+  tell the section's argument in order.
+- Desktop asks for each unit's rhetorical role and a section takeaway and topic. It gives a section
+  takeaway 16 words or 40 characters. Sections are folded in parts of up to 40 units, with a separate
+  summary pass from the part takeaways when needed. The native fold result has no role or section
+  output, so this operation cannot regenerate a heading's summary or topic.
+- Desktop's CJK postprocessing can suppress background runs, demote citation-first lines and takeaways
+  that duplicate the section summary, and repair a passage split across pages. Native has no such
+  section-wide pass. A model response that opts out of rewriting uses the native verbatim
+  first-sentence fold, while Full still retains the complete unit.
+- Native checks sentence count, length, the literal topic span, and evidence indices. Noun-phrase
+  quality, faithfulness of the claim, essential math, and whether the cited text entails the
+  takeaway remain model-dependent. Controlled-provider tests verify the contract without measuring
+  real-model quality.
+
 ## Save results and resume
 
 Folds and translations save one checked unit before invoking `onResult`. A canceled or failed run leaves earlier units on disk. Call the same action again to send only missing units. `savedFolds` and `savedTranslations` read the current provider's matching results without inference. Ask saves and reuses a completed turn for the same question, input, and history.
 
-Cache keys include the document ID, task, provider, and input content and IDs. Changing a unit, the target language, or the dependent fold changes the matching key. Unchanged units can resume across document revisions. Before applying a callback result to the reader, check that the source revision is still current. Keep the reader's published layers and conversation records in its document store. The AI cache is in the caller-supplied app-private directory and contains source excerpts and generated text.
+Cache keys include the document ID, task, provider, and input content and IDs. Fold keys also include the emitted prompt instructions and JSON reply shape, so changing those instructions invalidates older fold records. Changing a unit, the target language, or the dependent fold changes the matching key. Unchanged units can resume across document revisions. Before applying a callback result to the reader, check that the source revision is still current. Keep the reader's published layers and conversation records in its document store. The AI cache is in the caller-supplied app-private directory and contains source excerpts and generated text.
 
 Run actions from a Swift `Task`, and call `cancel()` on that task to stop scheduling work and cancel the provider request. A response received after cancellation is discarded. The engine accepts one active action at a time per instance.
 

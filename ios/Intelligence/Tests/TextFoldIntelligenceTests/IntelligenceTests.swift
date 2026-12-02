@@ -18,7 +18,7 @@ private let other = SourceUnit(
 )
 
 private let foldReply = """
-{"topic":"offline reading","takeaway":"Offline reading led the survey.","reason":"Twenty residents answered it.","evidence":[2,1]}
+{"topic":"Offline reading","takeaway":"Offline reading led the survey.","reason":"Twenty residents answered it.","evidence":[2,1]}
 """
 
 private let otherReply = """
@@ -38,10 +38,90 @@ private let otherReply = """
     #expect(fold.brief == source.sentences.map(\.text).joined(separator: " "))
     #expect(fold.citations.map(\.id.sentenceID) == ["setup", "finding"])
     #expect(fold.provenance == .model("Fixture"))
+    let request = try #require(await provider.requests.first)
+    #expect(request.instructions.contains("14 words"))
+    #expect(request.instructions.contains("22 words"))
+    #expect(request.instructions.contains("3 words"))
+    #expect(request.instructions.contains("conclusion first"))
     #expect(try await engine.savedFolds(documentID: "survey", units: [source]) == results)
 }
 
 @Test(arguments: [
+    "跨境支付系统通过银行清算网络向境外收款人划拨资金。",
+    "越境決済網は銀行間の清算を通じて受取人に送金する。",
+])
+func foldUsesCJKRulesForUnspacedText(takeaway: String) async throws {
+    let directory = try TestDirectory()
+    let topic = String(takeaway.prefix(6))
+    let unit = SourceUnit(id: "cjk", full: takeaway, sentences: [.init(id: "s0", text: takeaway)])
+    let json = try JSONSerialization.data(withJSONObject: [
+        "topic": topic, "takeaway": takeaway, "reason": "", "evidence": [1],
+    ])
+    let provider = StubProvider([.json(String(decoding: json, as: UTF8.self))])
+    let engine = IntelligenceEngine(resultsDirectory: directory.url, provider: provider)
+
+    let result = try #require(try await engine.fold(documentID: "cjk", units: [unit]).first)
+    let request = try #require(await provider.requests.first)
+    #expect(request.instructions.contains("40 characters"))
+    #expect(request.instructions.contains("60 characters"))
+    #expect(request.instructions.contains("8 characters"))
+    #expect(request.instructions.contains("Never introduce a fact"))
+    #expect(request.instructions.contains("punctuation of the source language"))
+    #expect(result.topic == topic)
+    #expect(result.takeaway == takeaway)
+    #expect(result.reason == nil)
+    #expect(result.citations.map(\.quote) == [takeaway])
+}
+
+@Test func aShortPassageCanStayVerbatimWithoutAnotherRequest() async throws {
+    let directory = try TestDirectory()
+    let provider = StubProvider([.json(#"{"topic":"","takeaway":"","reason":"","evidence":[1]}"#)])
+    let engine = IntelligenceEngine(resultsDirectory: directory.url, provider: provider)
+    let results = try await engine.fold(documentID: "survey", units: [other])
+
+    #expect(results.first?.takeaway == other.full)
+    #expect(results.first?.reason == nil)
+    #expect(try await engine.fold(documentID: "survey", units: [other]) == results)
+    #expect(await provider.requests.count == 1)
+}
+
+@Test func oldFoldRecordsMissTheCurrentPromptCache() async throws {
+    let directory = try TestDirectory()
+    let store = ResultStore(directory: directory.url)
+    let oldKey = try store.makeKey(documentID: "survey", providerID: "fixture", operation: .fold, input: source)
+    try store.write(source.firstSentenceFold, key: oldKey)
+    let provider = StubProvider([.json(foldReply)])
+    let engine = IntelligenceEngine(resultsDirectory: directory.url, provider: provider)
+
+    #expect(try await engine.savedFolds(documentID: "survey", units: [source]).isEmpty)
+    let current = try await engine.fold(documentID: "survey", units: [source])
+    #expect(current.first?.provenance == .model("Fixture"))
+    #expect(try await engine.savedFolds(documentID: "survey", units: [source]) == current)
+    #expect(await provider.requests.count == 1)
+}
+
+@Test(arguments: [6, 7])
+func thirdEvidenceSentenceRequiresSevenSourceSentences(count: Int) async throws {
+    let directory = try TestDirectory()
+    let sentences = (1...count).map { EvidenceSentence(id: "s\($0)", text: "Offline reading passed trial \($0).") }
+    let unit = SourceUnit(id: "test", full: sentences.map(\.text).joined(separator: " "), sentences: sentences)
+    let provider = StubProvider([.json(#"{"topic":"Offline reading","takeaway":"Offline reading passed every trial.","reason":"","evidence":[3,1,2]}"#)])
+    let engine = IntelligenceEngine(resultsDirectory: directory.url, provider: provider)
+
+    if count == 7 {
+        let result = try #require(try await engine.fold(documentID: "trials", units: [unit]).first)
+        #expect(result.citations.map(\.id.sentenceID) == ["s1", "s2", "s3"])
+    } else {
+        await #expect(throws: IntelligenceError.invalidResponse) {
+            try await engine.fold(documentID: "trials", units: [unit])
+        }
+    }
+}
+
+@Test(arguments: [
+    #"{"topic":"offline reading","takeaway":"Offline reading led the survey.","reason":"","evidence":[2]}"#,
+    #"{"topic":"Offline reading led the","takeaway":"Offline reading led the survey.","reason":"","evidence":[2]}"#,
+    #"{"topic":"Offline reading","takeaway":"Offline reading was the most requested feature across all of the responses from the twenty residents.","reason":"","evidence":[2]}"#,
     #"{"topic":"Public transit","takeaway":"Offline reading led the survey.","reason":"Twenty replied.","evidence":[2]}"#,
     #"{"topic":"Offline reading","takeaway":"Offline reading led the survey.","reason":"Twenty replied.","evidence":[3]}"#,
     #"{"topic":"Offline reading","takeaway":"Offline reading led the survey.","reason":"Twenty replied.","evidence":[2,2]}"#,
