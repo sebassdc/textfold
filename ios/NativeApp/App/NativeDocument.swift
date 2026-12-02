@@ -217,6 +217,10 @@ struct NativeDocument: Decodable, Sendable {
         }
     }
 
+    var documentSources: [SourceUnit] {
+        unitOrder.compactMap { units[$0] }.map(source).filter { !$0.sentences.isEmpty }
+    }
+
     func source(_ unit: Unit) -> SourceUnit {
         let sentences = unit.ranges(in: unit.toks, from: unit.sents).enumerated().compactMap { index, range -> EvidenceSentence? in
             let phrase = text(unit.toks[range])

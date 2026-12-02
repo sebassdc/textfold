@@ -67,6 +67,7 @@ struct NativeReader: View {
     @State private var refreshNotes = 0
     @State private var importingNotes = false
     @State private var shownAskHistory: [TextFoldAnnotations.AskTurn] = []
+    @State private var wholeDocument = false
     @State private var engine: IntelligenceEngine?
     @State private var error: String?
     @State private var exporting = false
@@ -356,6 +357,9 @@ struct NativeReader: View {
                 Button("Reset text size", systemImage: "arrow.counterclockwise") { reading.scale = 1 }
             }
             Button("Fold, Translate, or Ask", systemImage: "sparkles") { showIntelligence() }
+            Button("Fold or translate entire document", systemImage: "doc.text") {
+                showIntelligence(wholeDocument: true)
+            }
             Menu("Export", systemImage: "square.and.arrow.up") {
                 Button("TextFold document JSON") { export(.rich) }
                 Button("Notes JSON") { export(.notes) }
@@ -508,10 +512,10 @@ struct NativeReader: View {
                         .frame(maxHeight: 168)
                     }
                     IntelligenceActionsView(
-                        engine: engine, documentID: document.meta.id, units: sources, folds: reading.folds,
-                        history: askHistory,
+                        engine: engine, documentID: document.meta.id, units: wholeDocument ? document.documentSources : sources, folds: reading.folds,
+                        history: askHistory, allowsQuestions: !wholeDocument,
                         onFold: { result in
-                            if result.provenance != .firstSentence || unit?.lad?.model == nil {
+                            if result.provenance != .firstSentence || document.units[result.unitID]?.lad?.model == nil {
                                 reading.folds[result.unitID] = result
                             }
                         },
@@ -526,7 +530,7 @@ struct NativeReader: View {
                         }
                     )
                 }
-                .navigationTitle("Reading tools")
+                .navigationTitle(wholeDocument ? "Entire document" : "Reading tools")
             }
         }
     }
@@ -704,9 +708,10 @@ struct NativeReader: View {
         }
     }
 
-    private func showIntelligence(thread: Annotation? = nil) {
+    private func showIntelligence(thread: Annotation? = nil, wholeDocument: Bool = false) {
         do {
             let provider = try settings.makeProvider(keychain: keychain)
+            self.wholeDocument = wholeDocument
             focusedAsk = thread
             shownAskHistory = thread?.turns ?? []
             engine = IntelligenceEngine(resultsDirectory: opened.directory.appendingPathComponent("intelligence"), provider: provider)

@@ -54,6 +54,18 @@ final class NativeReaderTests: XCTestCase {
         XCTAssertTrue(decoded.blocks.contains { $0.k == "fig" })
     }
 
+    func testWholeDocumentToolsUseEveryReadablePassageOnceInReaderOrder() async throws {
+        let root = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = try NativeLibrary(root: root)
+        let markdown = "# Study\n\nFirst passage.\n\n## Results\n\nSecond passage."
+        let entry = try await library.importSource(Data(markdown.utf8), name: "study.md")
+        let opened = try await library.open(entry.id)
+        let sources = opened.document.documentSources
+        XCTAssertEqual(sources.map(\.full), ["First passage.", "Second passage."])
+        XCTAssertEqual(Set(sources.map(\.id)).count, 2)
+    }
+
     func testGeneratedLayersRoundTripThroughNativeFileImport() async throws {
         let root = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }

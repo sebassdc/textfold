@@ -83,6 +83,7 @@ public struct IntelligenceActionsView: View {
     private let engine: IntelligenceEngine
     private let documentID: String
     private let units: [SourceUnit]
+    private let allowsQuestions: Bool
     private let existingFolds: [String: FoldResult]
     private let onFold: @MainActor @Sendable (FoldResult) -> Void
     private let onTranslation: @MainActor @Sendable (TranslationResult) -> Void
@@ -105,6 +106,7 @@ public struct IntelligenceActionsView: View {
         units: [SourceUnit],
         folds: [String: FoldResult] = [:],
         history: [AskTurn] = [],
+        allowsQuestions: Bool = true,
         onFold: @escaping @MainActor @Sendable (FoldResult) -> Void = { _ in },
         onTranslation: @escaping @MainActor @Sendable (TranslationResult) -> Void = { _ in },
         onAnswer: @escaping @MainActor @Sendable (AskAnswer) -> Void = { _ in },
@@ -113,6 +115,7 @@ public struct IntelligenceActionsView: View {
         self.engine = engine
         self.documentID = documentID
         self.units = units
+        self.allowsQuestions = allowsQuestions
         self.existingFolds = folds
         self._priorTurns = State(initialValue: history)
         self.onFold = onFold
@@ -157,15 +160,17 @@ public struct IntelligenceActionsView: View {
                     }
                 }
             }
-            Section("Ask") {
-                TextField("Question about the selected text", text: $question, axis: .vertical)
-                Button("Ask") { start(.ask) }
-                    .disabled(task != nil || question.trimmed.isEmpty || units.isEmpty)
-                ForEach(answers.indices, id: \.self) { index in
-                    let answer = answers[index]
-                    Text(answer.turn.question).font(.headline)
-                    Text(answer.turn.answer)
-                    citations(answer.citations)
+            if allowsQuestions {
+                Section("Ask") {
+                    TextField("Question about the selected text", text: $question, axis: .vertical)
+                    Button("Ask") { start(.ask) }
+                        .disabled(task != nil || question.trimmed.isEmpty || units.isEmpty)
+                    ForEach(answers.indices, id: \.self) { index in
+                        let answer = answers[index]
+                        Text(answer.turn.question).font(.headline)
+                        Text(answer.turn.answer)
+                        citations(answer.citations)
+                    }
                 }
             }
             if let task {
