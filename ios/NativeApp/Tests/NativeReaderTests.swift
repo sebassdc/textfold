@@ -8,6 +8,30 @@ import TextFoldIntelligence
 import TextFoldNativeBlocks
 
 final class NativeReaderTests: XCTestCase {
+    func testPortableImportPreservesAllFiveLevelsAndEvidence() async throws {
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "example", withExtension: "json"))
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = try NativeLibrary(root: root)
+        let entries = try await library.importFile(url)
+        let entry = try XCTUnwrap(entries.first)
+        let opened = try await library.open(entry.id)
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        let sections = try XCTUnwrap(json["sections"] as? [[String: Any]])
+        for section in sections {
+            for raw in try XCTUnwrap(section["units"] as? [[String: Any]]) {
+                let id = try XCTUnwrap(raw["id"] as? String)
+                let unit = try XCTUnwrap(opened.document.units[id])
+                XCTAssertEqual(unit.chunk, section["id"] as? String)
+                XCTAssertEqual(opened.document.evidence(unit), raw["evidence"] as? [Int])
+                for level in ReadingLevel.allCases {
+                    let expected = level == .brief ? (raw["brief"] as? [String])?.joined(separator: " ") : raw[level.label.lowercased()] as? String
+                    XCTAssertEqual(opened.document.text(opened.document.tokens(unit, at: level)), expected, "\(id) at \(level)")
+                }
+            }
+        }
+    }
+
     func testMotionTextRetainsPlainAndFormattedDecisionsUntilInvalidated() {
         let cache = MotionTextCache()
         var calls = 0

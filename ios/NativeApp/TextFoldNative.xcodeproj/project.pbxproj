@@ -32,6 +32,7 @@
 		D3D3AEA33E54C7120B9796C0 /* example-rich.json in Resources */ = {isa = PBXBuildFile; fileRef = 7D2D385F1F171EFDE0EF7835 /* example-rich.json */; };
 		D8FBDF0503868CE364E6E2B0 /* TextFoldImport in Frameworks */ = {isa = PBXBuildFile; productRef = F06334E7C64D7668F17AD381 /* TextFoldImport */; };
 		DF2E0EE1EB899FFC95B5C524 /* TextFoldZotero in Frameworks */ = {isa = PBXBuildFile; productRef = 7771ED865ED0EA08468B09C3 /* TextFoldZotero */; };
+		E7D40A9DB6EA58CF2FBC5E0D /* PortableTextFoldDocument.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F8854222490F013AB2E7CB4 /* PortableTextFoldDocument.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -61,6 +62,7 @@
 		734434B58512811F3C406A7D /* Zotero */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Zotero; path = ../Zotero; sourceTree = SOURCE_ROOT; };
 		795B8E92F2D2C73BD3EDD273 /* DesktopSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopSync.swift; sourceTree = "<group>"; };
 		7D2D385F1F171EFDE0EF7835 /* example-rich.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "example-rich.json"; sourceTree = "<group>"; };
+		8F8854222490F013AB2E7CB4 /* PortableTextFoldDocument.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortableTextFoldDocument.swift; sourceTree = "<group>"; };
 		94CFE3B0F1DAB52B24B42AE8 /* TextFoldNativeTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = TextFoldNativeTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		9FED5A519FA1A552B705FB7B /* NativeSyncStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeSyncStore.swift; sourceTree = "<group>"; };
 		A6DC1321B977CD8E1D485872 /* NativeLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeLibrary.swift; sourceTree = "<group>"; };
@@ -161,6 +163,7 @@
 				DC529D7AEF65D2370E5569A8 /* NativeReader.swift */,
 				9FED5A519FA1A552B705FB7B /* NativeSyncStore.swift */,
 				0EA9A374E29D396A064B2536 /* OriginalDocumentView.swift */,
+				8F8854222490F013AB2E7CB4 /* PortableTextFoldDocument.swift */,
 				3FCB25A54D57C941CA1C043E /* ReadingWordMorph.swift */,
 				545125AC5212B8DF91A667D2 /* TextFoldNativeApp.swift */,
 			);
@@ -284,6 +287,7 @@
 				B5923601669222A28BAC07EB /* NativeReader.swift in Sources */,
 				CAFD5AEEF426E344BE5F6875 /* NativeSyncStore.swift in Sources */,
 				58DE111498D69F55CD7BF26C /* OriginalDocumentView.swift in Sources */,
+				E7D40A9DB6EA58CF2FBC5E0D /* PortableTextFoldDocument.swift in Sources */,
 				810936EB53B22DE5E332A1A0 /* ReadingWordMorph.swift in Sources */,
 				AFEE6ADE80006B703B710EC3 /* TextFoldNativeApp.swift in Sources */,
 			);

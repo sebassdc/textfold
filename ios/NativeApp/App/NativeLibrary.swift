@@ -390,7 +390,7 @@ private enum NativeRichExport {
             let start = tokens.count
             if let sentence = byIndex[index] {
                 if !tokens.isEmpty { tokens[tokens.count - 1]["s"] = 1 }
-                tokens += tokenize(sentence)
+                tokens += NativeTokens.tokenize(sentence)
             }
             // Desktop Brief uses source sentence indices, including when some source ranges were empty.
             ranges.append([start, tokens.count])
@@ -401,18 +401,21 @@ private enum NativeRichExport {
     }
 
     private static func written(topic: String, takeaway: String, reason: String?) -> [String: Any] {
-        var brief = tokenize(takeaway)
+        var brief = NativeTokens.tokenize(takeaway)
         let takeawayCount = brief.count
         if let reason, !brief.isEmpty {
             brief[brief.count - 1]["s"] = 1
-            brief += tokenize(reason)
+            brief += NativeTokens.tokenize(reason)
         }
-        return ["brief": brief, "tn": takeawayCount, "topic": tokenize(topic)]
+        return ["brief": brief, "tn": takeawayCount, "topic": NativeTokens.tokenize(topic)]
     }
 
+}
+
+enum NativeTokens {
     private static let tokenPattern = try! NSRegularExpression(pattern: #"\s+|\$[^\s$][^$\r\n]*\$|[\p{L}\p{M}\p{N}]+(?:['’-][\p{L}\p{M}\p{N}]+)*|\X"#)
 
-    private static func tokenize(_ text: String) -> [[String: Any]] {
+    static func tokenize(_ text: String) -> [[String: Any]] {
         var tokens: [[String: Any]] = []
         tokenPattern.enumerateMatches(in: text, range: NSRange(text.startIndex..., in: text)) { match, _, _ in
             guard let match, let range = Range(match.range, in: text) else { return }
