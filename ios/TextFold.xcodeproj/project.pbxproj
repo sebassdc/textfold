@@ -1,0 +1,866 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		05E1C18367673C357CA91A57 /* TextFoldApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB1533CD1CB9DE62DA568F18 /* TextFoldApp.swift */; };
+		09A852CB5A881DD0A571B25F /* popup.css in Resources */ = {isa = PBXBuildFile; fileRef = 6EBF46797655D0B0424863FF /* popup.css */; };
+		0BE07C8FFD681CCC260EEF8F /* reader-bridge.js in Resources */ = {isa = PBXBuildFile; fileRef = 810C50F25086D2A9F4D38A92 /* reader-bridge.js */; };
+		1C7A1FB1DB43D116C7E4A805 /* SharedInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E97EA65EA2605A49A9F3D35 /* SharedInbox.swift */; };
+		304A2663718D4E9AD9429C6E /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C5270AE24CB83BE47FD59475 /* Assets.xcassets */; };
+		36184B82C432E7D41B099281 /* popup.js in Resources */ = {isa = PBXBuildFile; fileRef = 27B9D77F5648C49100454EA6 /* popup.js */; };
+		38ABF877FF0BE4B420CBEB76 /* SafariWebExtensionHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4125675D2A5E7CD61A9D11E3 /* SafariWebExtensionHandler.swift */; };
+		432A76231EA07C2DCB2E031C /* ReaderSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0183F8AC8A73E3EDBFF52D65 /* ReaderSession.swift */; };
+		438041BCBCD7D8E848557EDC /* ReaderPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 513FEDD00C42C40DAC47265F /* ReaderPage.swift */; };
+		468D1A6FD0BF0FCD428877A3 /* SharedImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10148FDCD297EE8F605C76E4 /* SharedImport.swift */; };
+		4D6FB3C4FC61B3DFB25D8083 /* capture.js in Resources */ = {isa = PBXBuildFile; fileRef = 468CD827D4A0C8295CE7610B /* capture.js */; };
+		52B4A3773D800C11C8D57717 /* ReaderTransfer.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE4437E529625A6454C7F4BF /* ReaderTransfer.swift */; };
+		5EDC896B1AA3A74F4502C7AA /* popup.html in Resources */ = {isa = PBXBuildFile; fileRef = 04A6CB7692C55B40AC3C244F /* popup.html */; };
+		668F9E15808A0A87E0FD1CD9 /* WebLibraryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8882D6E1B97A7B58530AA3B0 /* WebLibraryStore.swift */; };
+		758C8EE76818B564C7CB62B8 /* ReaderState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F77990A624A3A7C81870A07 /* ReaderState.swift */; };
+		7F692E42634B7A0EAA6DED4F /* reader-sanitize.js in Resources */ = {isa = PBXBuildFile; fileRef = ADE25A6BCC7E88613B0BD55A /* reader-sanitize.js */; };
+		8562E78D8F055B73180CFDA6 /* SharedImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10148FDCD297EE8F605C76E4 /* SharedImport.swift */; };
+		980DC2CA4A118AF82BD2C716 /* TextFoldShare.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 09E1EDF16F69DAD951942A9C /* TextFoldShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		98DD612C5314FCD6C26F2E42 /* SharedImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10148FDCD297EE8F605C76E4 /* SharedImport.swift */; };
+		9B894E7DBE2EC1A43632EF49 /* TextFoldTransfer in Frameworks */ = {isa = PBXBuildFile; productRef = 0A6BA530A1E175E8D4A48FAF /* TextFoldTransfer */; };
+		A3FB63FEB54B642C726E6357 /* OfflineWebView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 975D645115A81A2A83A8EC07 /* OfflineWebView.swift */; };
+		AAD1B9E94C070A2BCDCA75F4 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6445ECF60C8409855D411FBD /* ShareViewController.swift */; };
+		AB0E32634F9D0FA5387E2889 /* TextFoldImport in Frameworks */ = {isa = PBXBuildFile; productRef = 3792784C6830B988CA20BBFB /* TextFoldImport */; };
+		B2D52B74785DF7E72AD7C186 /* TextFoldSafari.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 8DDA37839713538B88F32F40 /* TextFoldSafari.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		C51A00A0D99ED690EBEF7D35 /* manifest.json in Resources */ = {isa = PBXBuildFile; fileRef = D65F2AED374B85861444A0C2 /* manifest.json */; };
+		CCA333C65C0D724369623F24 /* TextFoldDuoLayout in Frameworks */ = {isa = PBXBuildFile; productRef = AEC84F01DBDFDD5A1CD0D9F2 /* TextFoldDuoLayout */; };
+		D59192D2D124DF2B6E024D87 /* SharedInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E97EA65EA2605A49A9F3D35 /* SharedInbox.swift */; };
+		DA7D085649CB794612868704 /* ReaderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9DD97A78CBB05580AD877543 /* ReaderTests.swift */; };
+		DEE902A1F8C43D00FCFC1256 /* SharedImportService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77BD7FBC7A5F7025A5339BE2 /* SharedImportService.swift */; };
+		E037F82803F15A5677E561DC /* SharedInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E97EA65EA2605A49A9F3D35 /* SharedInbox.swift */; };
+		E432243A922B041A025357CA /* ReaderResources.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E8FE83FCE5057836BBAD6DF /* ReaderResources.swift */; };
+		E4A7615619158C1941CBF51A /* reader-mobile.js in Resources */ = {isa = PBXBuildFile; fileRef = B454A67F5FA6BDFB5EFE9B89 /* reader-mobile.js */; };
+		E9D6400A341AB3F97E060B9B /* ReaderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F88D730A74F7995C1F38F223 /* ReaderView.swift */; };
+		EC6F8F6B37B564B528C865A9 /* reader-touch.css in Resources */ = {isa = PBXBuildFile; fileRef = DC6D8D249646904F00DB0879 /* reader-touch.css */; };
+		F9BBA1D684077B3404637F11 /* LibraryModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1ACDE2D66B0B69FB40CDEF2 /* LibraryModel.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		4E1316C431650021964CD6BF /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A151A81515256E029EA80320 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 89DEE81EDA5640AB6174EA3A;
+			remoteInfo = TextFoldSafari;
+		};
+		526EED14A80EACB74399EA66 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A151A81515256E029EA80320 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 209D6AE0A82DE6EE2F34CA51;
+			remoteInfo = TextFoldWeb;
+		};
+		C410B7BE7F6EE8986B4CDFB2 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A151A81515256E029EA80320 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C83D0B61737A92F925FCAFD0;
+			remoteInfo = TextFoldShare;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		73297853EFCC77826501C923 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				980DC2CA4A118AF82BD2C716 /* TextFoldShare.appex in Embed Foundation Extensions */,
+				B2D52B74785DF7E72AD7C186 /* TextFoldSafari.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		0183F8AC8A73E3EDBFF52D65 /* ReaderSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderSession.swift; sourceTree = "<group>"; };
+		04A6CB7692C55B40AC3C244F /* popup.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = popup.html; sourceTree = "<group>"; };
+		09E1EDF16F69DAD951942A9C /* TextFoldShare.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = TextFoldShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		0E8FE83FCE5057836BBAD6DF /* ReaderResources.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderResources.swift; sourceTree = "<group>"; };
+		10148FDCD297EE8F605C76E4 /* SharedImport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedImport.swift; sourceTree = "<group>"; };
+		27B9D77F5648C49100454EA6 /* popup.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = popup.js; sourceTree = "<group>"; };
+		2F77990A624A3A7C81870A07 /* ReaderState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderState.swift; sourceTree = "<group>"; };
+		337C11C0FF70596689BEC57D /* TextFoldTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = TextFoldTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		3D0990E6965B0937F4E0275D /* Transfer */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Transfer; path = Transfer; sourceTree = SOURCE_ROOT; };
+		4125675D2A5E7CD61A9D11E3 /* SafariWebExtensionHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SafariWebExtensionHandler.swift; sourceTree = "<group>"; };
+		468CD827D4A0C8295CE7610B /* capture.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = capture.js; sourceTree = "<group>"; };
+		4B8DF7DD965097429E2E38C6 /* DuoLayout */ = {isa = PBXFileReference; lastKnownFileType = folder; name = DuoLayout; path = DuoLayout; sourceTree = SOURCE_ROOT; };
+		4E97EA65EA2605A49A9F3D35 /* SharedInbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedInbox.swift; sourceTree = "<group>"; };
+		513FEDD00C42C40DAC47265F /* ReaderPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderPage.swift; sourceTree = "<group>"; };
+		62A46B60406A99CB34BF93D1 /* TextFoldWeb.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = TextFoldWeb.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		6445ECF60C8409855D411FBD /* ShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
+		6EBF46797655D0B0424863FF /* popup.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = popup.css; sourceTree = "<group>"; };
+		77BD7FBC7A5F7025A5339BE2 /* SharedImportService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedImportService.swift; sourceTree = "<group>"; };
+		810C50F25086D2A9F4D38A92 /* reader-bridge.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "reader-bridge.js"; sourceTree = "<group>"; };
+		8882D6E1B97A7B58530AA3B0 /* WebLibraryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebLibraryStore.swift; sourceTree = "<group>"; };
+		8DDA37839713538B88F32F40 /* TextFoldSafari.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = TextFoldSafari.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		975D645115A81A2A83A8EC07 /* OfflineWebView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfflineWebView.swift; sourceTree = "<group>"; };
+		9DD97A78CBB05580AD877543 /* ReaderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderTests.swift; sourceTree = "<group>"; };
+		ADE25A6BCC7E88613B0BD55A /* reader-sanitize.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "reader-sanitize.js"; sourceTree = "<group>"; };
+		B454A67F5FA6BDFB5EFE9B89 /* reader-mobile.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "reader-mobile.js"; sourceTree = "<group>"; };
+		BB1533CD1CB9DE62DA568F18 /* TextFoldApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextFoldApp.swift; sourceTree = "<group>"; };
+		BE4437E529625A6454C7F4BF /* ReaderTransfer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderTransfer.swift; sourceTree = "<group>"; };
+		C5270AE24CB83BE47FD59475 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		D65F2AED374B85861444A0C2 /* manifest.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = manifest.json; sourceTree = "<group>"; };
+		D9943873BE809C7778BDFDB5 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		DC6D8D249646904F00DB0879 /* reader-touch.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = "reader-touch.css"; sourceTree = "<group>"; };
+		E1ACDE2D66B0B69FB40CDEF2 /* LibraryModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryModel.swift; sourceTree = "<group>"; };
+		F5E20AEEE18D82C2567D6725 /* Import */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Import; path = Import; sourceTree = SOURCE_ROOT; };
+		F88D730A74F7995C1F38F223 /* ReaderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderView.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		18DF404376C3ACA5E45A8C8B /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AB0E32634F9D0FA5387E2889 /* TextFoldImport in Frameworks */,
+				CCA333C65C0D724369623F24 /* TextFoldDuoLayout in Frameworks */,
+				9B894E7DBE2EC1A43632EF49 /* TextFoldTransfer in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		22AB0042960C6E180D12E2E3 /* Safari */ = {
+			isa = PBXGroup;
+			children = (
+				4125675D2A5E7CD61A9D11E3 /* SafariWebExtensionHandler.swift */,
+			);
+			name = Safari;
+			path = Extensions/Safari;
+			sourceTree = "<group>";
+		};
+		28FFB12CB15416AD7A1EED53 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				8DDA37839713538B88F32F40 /* TextFoldSafari.appex */,
+				09E1EDF16F69DAD951942A9C /* TextFoldShare.appex */,
+				337C11C0FF70596689BEC57D /* TextFoldTests.xctest */,
+				62A46B60406A99CB34BF93D1 /* TextFoldWeb.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		46187CF5D313809FF5CA81B3 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				C5270AE24CB83BE47FD59475 /* Assets.xcassets */,
+				810C50F25086D2A9F4D38A92 /* reader-bridge.js */,
+				B454A67F5FA6BDFB5EFE9B89 /* reader-mobile.js */,
+				ADE25A6BCC7E88613B0BD55A /* reader-sanitize.js */,
+				DC6D8D249646904F00DB0879 /* reader-touch.css */,
+			);
+			name = Resources;
+			path = WebApp/Resources;
+			sourceTree = "<group>";
+		};
+		472563005B73B4944CD001F9 /* Share */ = {
+			isa = PBXGroup;
+			children = (
+				6445ECF60C8409855D411FBD /* ShareViewController.swift */,
+			);
+			name = Share;
+			path = Extensions/Share;
+			sourceTree = "<group>";
+		};
+		72C997E4F133283C67C9C927 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				D9943873BE809C7778BDFDB5 /* Info.plist */,
+				E1ACDE2D66B0B69FB40CDEF2 /* LibraryModel.swift */,
+				975D645115A81A2A83A8EC07 /* OfflineWebView.swift */,
+				513FEDD00C42C40DAC47265F /* ReaderPage.swift */,
+				0E8FE83FCE5057836BBAD6DF /* ReaderResources.swift */,
+				0183F8AC8A73E3EDBFF52D65 /* ReaderSession.swift */,
+				2F77990A624A3A7C81870A07 /* ReaderState.swift */,
+				BE4437E529625A6454C7F4BF /* ReaderTransfer.swift */,
+				F88D730A74F7995C1F38F223 /* ReaderView.swift */,
+				BB1533CD1CB9DE62DA568F18 /* TextFoldApp.swift */,
+			);
+			name = App;
+			path = WebApp/App;
+			sourceTree = "<group>";
+		};
+		740014A976A38653C67C90AD /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				10148FDCD297EE8F605C76E4 /* SharedImport.swift */,
+				4E97EA65EA2605A49A9F3D35 /* SharedInbox.swift */,
+			);
+			name = Shared;
+			path = Extensions/Shared;
+			sourceTree = "<group>";
+		};
+		841C7E84221601F9C80F9D41 /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				4B8DF7DD965097429E2E38C6 /* DuoLayout */,
+				F5E20AEEE18D82C2567D6725 /* Import */,
+				3D0990E6965B0937F4E0275D /* Transfer */,
+			);
+			name = Packages;
+			sourceTree = "<group>";
+		};
+		8F5A336EC02A9E30A42F7337 /* Library */ = {
+			isa = PBXGroup;
+			children = (
+				8882D6E1B97A7B58530AA3B0 /* WebLibraryStore.swift */,
+			);
+			path = Library;
+			sourceTree = "<group>";
+		};
+		A79FFF8ABCBBD5DA5FDE280A /* Host */ = {
+			isa = PBXGroup;
+			children = (
+				77BD7FBC7A5F7025A5339BE2 /* SharedImportService.swift */,
+			);
+			name = Host;
+			path = Extensions/Host;
+			sourceTree = "<group>";
+		};
+		AA57EC48547F2DF8CB682A56 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				468CD827D4A0C8295CE7610B /* capture.js */,
+				D65F2AED374B85861444A0C2 /* manifest.json */,
+				6EBF46797655D0B0424863FF /* popup.css */,
+				04A6CB7692C55B40AC3C244F /* popup.html */,
+				27B9D77F5648C49100454EA6 /* popup.js */,
+			);
+			name = Resources;
+			path = Extensions/Safari/Resources;
+			sourceTree = "<group>";
+		};
+		BB30BCADFF0918D83A62FBB9 /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				9DD97A78CBB05580AD877543 /* ReaderTests.swift */,
+			);
+			name = Tests;
+			path = WebApp/Tests;
+			sourceTree = "<group>";
+		};
+		C9FE4D229CA8D911B7DD7E43 = {
+			isa = PBXGroup;
+			children = (
+				72C997E4F133283C67C9C927 /* App */,
+				A79FFF8ABCBBD5DA5FDE280A /* Host */,
+				8F5A336EC02A9E30A42F7337 /* Library */,
+				841C7E84221601F9C80F9D41 /* Packages */,
+				AA57EC48547F2DF8CB682A56 /* Resources */,
+				46187CF5D313809FF5CA81B3 /* Resources */,
+				22AB0042960C6E180D12E2E3 /* Safari */,
+				472563005B73B4944CD001F9 /* Share */,
+				740014A976A38653C67C90AD /* Shared */,
+				BB30BCADFF0918D83A62FBB9 /* Tests */,
+				28FFB12CB15416AD7A1EED53 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		209D6AE0A82DE6EE2F34CA51 /* TextFoldWeb */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CA2CB7C3BEF5D5270BBB9D69 /* Build configuration list for PBXNativeTarget "TextFoldWeb" */;
+			buildPhases = (
+				E677C4CFDD9D828CB7636D72 /* Sources */,
+				99AFA43E938C007C00216953 /* Bundle production web reader */,
+				8506D563DC975549ECF0FE09 /* Resources */,
+				18DF404376C3ACA5E45A8C8B /* Frameworks */,
+				73297853EFCC77826501C923 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				148FB547130FAD09EF396FEC /* PBXTargetDependency */,
+				7451F717D6471460D191E95B /* PBXTargetDependency */,
+			);
+			name = TextFoldWeb;
+			packageProductDependencies = (
+				3792784C6830B988CA20BBFB /* TextFoldImport */,
+				AEC84F01DBDFDD5A1CD0D9F2 /* TextFoldDuoLayout */,
+				0A6BA530A1E175E8D4A48FAF /* TextFoldTransfer */,
+			);
+			productName = TextFoldWeb;
+			productReference = 62A46B60406A99CB34BF93D1 /* TextFoldWeb.app */;
+			productType = "com.apple.product-type.application";
+		};
+		89DEE81EDA5640AB6174EA3A /* TextFoldSafari */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4D52CF75CFDC07394E67661E /* Build configuration list for PBXNativeTarget "TextFoldSafari" */;
+			buildPhases = (
+				F1DE6F4489153CA478C0054F /* Sources */,
+				97A7FACF4B1BF1F9470DC169 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = TextFoldSafari;
+			packageProductDependencies = (
+			);
+			productName = TextFoldSafari;
+			productReference = 8DDA37839713538B88F32F40 /* TextFoldSafari.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		C83D0B61737A92F925FCAFD0 /* TextFoldShare */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F1630A98F4715648CF7F75AC /* Build configuration list for PBXNativeTarget "TextFoldShare" */;
+			buildPhases = (
+				294B511C10D120EE0DFE26B2 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = TextFoldShare;
+			packageProductDependencies = (
+			);
+			productName = TextFoldShare;
+			productReference = 09E1EDF16F69DAD951942A9C /* TextFoldShare.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		F3BDD1FD04B72E99CE1209DB /* TextFoldTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D12FDE22B4D69DFAEF852D84 /* Build configuration list for PBXNativeTarget "TextFoldTests" */;
+			buildPhases = (
+				79D9789A3D6E8386E7C6AF61 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				5C5A80A9FEA44C840989BB18 /* PBXTargetDependency */,
+			);
+			name = TextFoldTests;
+			packageProductDependencies = (
+			);
+			productName = TextFoldTests;
+			productReference = 337C11C0FF70596689BEC57D /* TextFoldTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A151A81515256E029EA80320 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+				};
+			};
+			buildConfigurationList = 342306BC8FDFECC212298B9B /* Build configuration list for PBXProject "TextFold" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = C9FE4D229CA8D911B7DD7E43;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				CD68095DBEC2470ECB1AC059 /* XCLocalSwiftPackageReference "DuoLayout" */,
+				685F19B2EF4D26A182671F9F /* XCLocalSwiftPackageReference "Import" */,
+				565A02FF5409B87A8324AC05 /* XCLocalSwiftPackageReference "Transfer" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 28FFB12CB15416AD7A1EED53 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				209D6AE0A82DE6EE2F34CA51 /* TextFoldWeb */,
+				C83D0B61737A92F925FCAFD0 /* TextFoldShare */,
+				89DEE81EDA5640AB6174EA3A /* TextFoldSafari */,
+				F3BDD1FD04B72E99CE1209DB /* TextFoldTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		8506D563DC975549ECF0FE09 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				304A2663718D4E9AD9429C6E /* Assets.xcassets in Resources */,
+				0BE07C8FFD681CCC260EEF8F /* reader-bridge.js in Resources */,
+				E4A7615619158C1941CBF51A /* reader-mobile.js in Resources */,
+				7F692E42634B7A0EAA6DED4F /* reader-sanitize.js in Resources */,
+				EC6F8F6B37B564B528C865A9 /* reader-touch.css in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		97A7FACF4B1BF1F9470DC169 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4D6FB3C4FC61B3DFB25D8083 /* capture.js in Resources */,
+				C51A00A0D99ED690EBEF7D35 /* manifest.json in Resources */,
+				09A852CB5A881DD0A571B25F /* popup.css in Resources */,
+				5EDC896B1AA3A74F4502C7AA /* popup.html in Resources */,
+				36184B82C432E7D41B099281 /* popup.js in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		99AFA43E938C007C00216953 /* Bundle production web reader */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Bundle production web reader";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "/bin/bash \"${SRCROOT}/WebApp/bundle-reader.sh\"";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		294B511C10D120EE0DFE26B2 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AAD1B9E94C070A2BCDCA75F4 /* ShareViewController.swift in Sources */,
+				468D1A6FD0BF0FCD428877A3 /* SharedImport.swift in Sources */,
+				E037F82803F15A5677E561DC /* SharedInbox.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		79D9789A3D6E8386E7C6AF61 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DA7D085649CB794612868704 /* ReaderTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E677C4CFDD9D828CB7636D72 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F9BBA1D684077B3404637F11 /* LibraryModel.swift in Sources */,
+				A3FB63FEB54B642C726E6357 /* OfflineWebView.swift in Sources */,
+				438041BCBCD7D8E848557EDC /* ReaderPage.swift in Sources */,
+				E432243A922B041A025357CA /* ReaderResources.swift in Sources */,
+				432A76231EA07C2DCB2E031C /* ReaderSession.swift in Sources */,
+				758C8EE76818B564C7CB62B8 /* ReaderState.swift in Sources */,
+				52B4A3773D800C11C8D57717 /* ReaderTransfer.swift in Sources */,
+				E9D6400A341AB3F97E060B9B /* ReaderView.swift in Sources */,
+				98DD612C5314FCD6C26F2E42 /* SharedImport.swift in Sources */,
+				DEE902A1F8C43D00FCFC1256 /* SharedImportService.swift in Sources */,
+				1C7A1FB1DB43D116C7E4A805 /* SharedInbox.swift in Sources */,
+				05E1C18367673C357CA91A57 /* TextFoldApp.swift in Sources */,
+				668F9E15808A0A87E0FD1CD9 /* WebLibraryStore.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F1DE6F4489153CA478C0054F /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				38ABF877FF0BE4B420CBEB76 /* SafariWebExtensionHandler.swift in Sources */,
+				8562E78D8F055B73180CFDA6 /* SharedImport.swift in Sources */,
+				D59192D2D124DF2B6E024D87 /* SharedInbox.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		148FB547130FAD09EF396FEC /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C83D0B61737A92F925FCAFD0 /* TextFoldShare */;
+			targetProxy = C410B7BE7F6EE8986B4CDFB2 /* PBXContainerItemProxy */;
+		};
+		5C5A80A9FEA44C840989BB18 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 209D6AE0A82DE6EE2F34CA51 /* TextFoldWeb */;
+			targetProxy = 526EED14A80EACB74399EA66 /* PBXContainerItemProxy */;
+		};
+		7451F717D6471460D191E95B /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 89DEE81EDA5640AB6174EA3A /* TextFoldSafari */;
+			targetProxy = 4E1316C431650021964CD6BF /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		17EB608C443C5D40800123EA /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = "$(TEXTFOLD_APP_GROUP_ENTITLEMENTS)";
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				INFOPLIST_FILE = WebApp/App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(TEXTFOLD_WEB_BUNDLE_ID)";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		1A46F1FF821856C399871CF7 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = "$(TEXTFOLD_APP_GROUP_ENTITLEMENTS)";
+				INFOPLIST_FILE = Extensions/Share/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(TEXTFOLD_WEB_BUNDLE_ID).share";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		39D8F0C6039639762415502E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEXTFOLD_APP_GROUP_ID = group.app.textfold.web;
+				TEXTFOLD_SHARE_GROUP = "$(TEXTFOLD_APP_GROUP_ID)";
+				TEXTFOLD_WEB_BUNDLE_ID = app.textfold.web;
+			};
+			name = Release;
+		};
+		48ED59ABB983304F27730E63 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = "$(TEXTFOLD_APP_GROUP_ENTITLEMENTS)";
+				INFOPLIST_FILE = Extensions/Safari/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(TEXTFOLD_WEB_BUNDLE_ID).safari";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		6D2CD2B741B0375B7606C3B3 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = "$(TEXTFOLD_APP_GROUP_ENTITLEMENTS)";
+				INFOPLIST_FILE = Extensions/Safari/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(TEXTFOLD_WEB_BUNDLE_ID).safari";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		B41B16B06789127914D71485 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEXTFOLD_APP_GROUP_ID = group.app.textfold.web;
+				TEXTFOLD_SHARE_GROUP = "$(TEXTFOLD_APP_GROUP_ID)";
+				TEXTFOLD_WEB_BUNDLE_ID = app.textfold.web;
+			};
+			name = Debug;
+		};
+		CD8969CE6FAACF0AA95D4DF9 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = "$(TEXTFOLD_APP_GROUP_ENTITLEMENTS)";
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				INFOPLIST_FILE = WebApp/App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(TEXTFOLD_WEB_BUNDLE_ID)";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		D3DC0F284017444C52FC8BF9 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(TEXTFOLD_WEB_BUNDLE_ID).tests";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/TextFoldWeb.app/TextFoldWeb";
+			};
+			name = Release;
+		};
+		DC19AED08FE5F0F4DFC3D82D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(TEXTFOLD_WEB_BUNDLE_ID).tests";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/TextFoldWeb.app/TextFoldWeb";
+			};
+			name = Debug;
+		};
+		F6563B57A2BEF4A783E7C41F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = "$(TEXTFOLD_APP_GROUP_ENTITLEMENTS)";
+				INFOPLIST_FILE = Extensions/Share/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(TEXTFOLD_WEB_BUNDLE_ID).share";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		342306BC8FDFECC212298B9B /* Build configuration list for PBXProject "TextFold" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B41B16B06789127914D71485 /* Debug */,
+				39D8F0C6039639762415502E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		4D52CF75CFDC07394E67661E /* Build configuration list for PBXNativeTarget "TextFoldSafari" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				48ED59ABB983304F27730E63 /* Debug */,
+				6D2CD2B741B0375B7606C3B3 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		CA2CB7C3BEF5D5270BBB9D69 /* Build configuration list for PBXNativeTarget "TextFoldWeb" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				17EB608C443C5D40800123EA /* Debug */,
+				CD8969CE6FAACF0AA95D4DF9 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		D12FDE22B4D69DFAEF852D84 /* Build configuration list for PBXNativeTarget "TextFoldTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				DC19AED08FE5F0F4DFC3D82D /* Debug */,
+				D3DC0F284017444C52FC8BF9 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		F1630A98F4715648CF7F75AC /* Build configuration list for PBXNativeTarget "TextFoldShare" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F6563B57A2BEF4A783E7C41F /* Debug */,
+				1A46F1FF821856C399871CF7 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		565A02FF5409B87A8324AC05 /* XCLocalSwiftPackageReference "Transfer" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Transfer;
+		};
+		685F19B2EF4D26A182671F9F /* XCLocalSwiftPackageReference "Import" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Import;
+		};
+		CD68095DBEC2470ECB1AC059 /* XCLocalSwiftPackageReference "DuoLayout" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = DuoLayout;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		0A6BA530A1E175E8D4A48FAF /* TextFoldTransfer */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = TextFoldTransfer;
+		};
+		3792784C6830B988CA20BBFB /* TextFoldImport */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = TextFoldImport;
+		};
+		AEC84F01DBDFDD5A1CD0D9F2 /* TextFoldDuoLayout */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = TextFoldDuoLayout;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = A151A81515256E029EA80320 /* Project object */;
+}
