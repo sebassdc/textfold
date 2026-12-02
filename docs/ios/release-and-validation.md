@@ -12,7 +12,7 @@ xcrun simctl list devicetypes | rg 'iPhone Duo'
 xcrun devicectl list devices
 ```
 
-In T3 Code, enable **Device hub** and **Agent device access** under Settings → Integrations → Devices. Start a new agent session after enabling them. In that session, list the devices, open the matching Duo in the Device panel and use the returned device-pinned command to operate it. Verify a screenshot after opening the TextFold app. The current session received “Agent device access is turned off for this environment.” Local Xcode and CoreSimulator remain available. Never infer that the shared panel is ready from a successful simctl command.
+In T3 Code, enable **Device hub** and **Agent device access** under Settings → Integrations → Devices. Start a new agent session after enabling them. In that session, list the devices, open the matching Duo in the Device panel and use the returned device-pinned command to operate it. Verify a screenshot after opening the TextFold app. This environment has opened the Duo and returned a live screenshot from the Device panel. Recheck access in each new session. Use the device-bound command for launches, input and screenshots on the shared simulator.
 
 Use the [Duo probe](../../tools/ios-duo-probe/) for the prepared-reader smoke test. It exercises a temporary native host, separate from the product target. For subsequent product tests, run the actual Xcode app scheme and UI test bundle against a specific Duo simulator UDID. Save the xcresult, app build, screenshots and document/notes exports together. Distinguish tests that click DOM controls from XCTest taps and touch gestures.
 

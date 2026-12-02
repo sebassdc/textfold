@@ -2,7 +2,7 @@
 
 ## Release brief
 
-Ship two independently installable apps. First ship the existing web reader in a SwiftUI app. Pin that release so a tester can reinstall it throughout the native rewrite. Immediately after verifying that release, begin a second app that implements the reader, document engine and application flows in Swift. Its interface uses SwiftUI and native Apple frameworks.
+Ship two independently installable apps. First ship the existing web reader in a SwiftUI app. Pin that release so a tester can reinstall it throughout the native rewrite. Immediately after pinning and verifying a working simulator release, begin a second app that implements the reader, document engine and application flows in Swift. Its interface uses SwiftUI and native Apple frameworks.
 
 **Existing pattern.** TextFold already separates document preparation, detached document storage and rendering. Use the assembled document, source materials, attachments and notes as the interchange boundary. The public five-level JSON projection loses tables, tokens and other rendering data. See the [storage contract](../document-storage.md), [format](../format.md), [notes anchors](../notes-format.md) and [desktop architecture](../../desktop/README.md).
 
@@ -10,7 +10,7 @@ Ship two independently installable apps. First ship the existing web reader in a
 |---|---|---|
 | Desktop reference | Feature matrices, reference corpus, expected outputs | Each row has a reproducible action, an expected observable result and baseline evidence or an explicit open item. |
 | Web-reader parity | Installable SwiftUI host, existing web reader, document preparation and integrations | Desktop and Duo results reconciled for every row. All supported flows pass through the app. Platform-specific equivalents have named evidence. Unresolved functional gaps keep parity open. |
-| Pinned iPhone release | Versioned remote release, source, simulator artifact, device install path and evidence manifest | Retrieve from the remote, verify hashes, install the archived build on a fresh simulator, install and launch on the tester’s phone, and reopen a persisted annotation. |
+| Pinned iPhone release | Versioned remote release, source, simulator artifact, device install path and evidence manifest | Retrieve from the remote, verify hashes, install the archived build on a clean simulator, and reopen a persisted annotation. Track installation and launch on the physical Duo separately. |
 | Native parity | Independently installable SwiftUI implementation, Swift document and generation engine | Repeat the same corpus and tests against all three apps. Check the native release’s dependency graph and run disconnected with its companion unavailable. |
 | Native release | Second pinned release, migration/export instructions, verified rollback | Reinstall the original web release, open the same exported paper, and compare notes and evidence against the native app. |
 
@@ -19,7 +19,7 @@ Ship two independently installable apps. First ship the existing web reader in a
 ```mermaid
 flowchart LR
   D[Desktop reference] -->|fixtures and expected results| W[Web reader on Duo]
-  W -->|parity and device installation| R[Pinned web release]
+  W -->|working build and simulator reinstall| R[Pinned web release]
   R -->|same corpus and independent bundle ID| S[SwiftUI and Swift engine]
   S -->|three-way parity and reinstall| N[Pinned native release]
 ```
@@ -56,6 +56,6 @@ The coordinator owns the contract, branch integration, parity verdict and releas
 
 ## Scope and decisions
 
-The web phase supplies a useful phone app and a reference implementation for native development. A physical tester gets the web build before native rendering begins. The native target covers the whole product. Platform-specific alternatives need an explicit row and a working user journey. If a capability cannot be delivered on iOS, present the exact gap and alternatives before calling the release equivalent. Neither signing expiry nor a beta distribution service’s availability can make an iOS binary permanently installable. Keep the tag, reproducible rebuild inputs and re-signing instructions.
+The web phase supplies a useful phone app and a reference implementation for native development. Give the tester the pinned web build and installation instructions. Continue into native development while a physical-device check awaits the tester. The native target covers the whole product. Platform-specific alternatives need an explicit row and a working user journey. If a capability cannot be delivered on iOS, present the exact gap and alternatives before calling the release equivalent. Neither signing expiry nor a beta distribution service’s availability can make an iOS binary permanently installable. Keep the tag, reproducible rebuild inputs and re-signing instructions.
 
 Changes touch the fork’s mobile code, test fixtures, optional desktop document export and companion interfaces. Existing desktop documents, notes, APIs, release tags and update feeds remain compatible. Use synthetic data for testing. A separate scoped decision is needed only if distribution requires spend, new account consent or an unavailable signing credential.
