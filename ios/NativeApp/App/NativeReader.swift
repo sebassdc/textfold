@@ -215,12 +215,14 @@ struct NativeReader: View {
         .simultaneousGesture(MagnifyGesture()
             .updating($magnifying) { _, active, _ in active = true }
             .onChanged { value in
+                let preview = NativeReadingPinch(from: reading.level, magnification: value.magnification)
                 if pinch == nil {
+                    guard preview.lower != reading.level || preview.upper != reading.level else { return }
                     stopMotion()
                     retainPinchAnchor = true
                     focalScroll.begin(at: value.startLocation, fallback: reading.unitID, topic: showsTopic)
                 }
-                updatePinch(NativeReadingPinch(from: reading.level, magnification: value.magnification))
+                pinch = preview
             }
             .onEnded { value in
                 let destination = NativeReadingPinch(from: reading.level, magnification: value.magnification)
@@ -233,13 +235,7 @@ struct NativeReader: View {
     }
 
     private var showsTopic: Bool {
-        reading.level == .topic && (reduceMotion || (pinch?.upper ?? .topic) == .topic)
-    }
-
-    private func updatePinch(_ preview: NativeReadingPinch) {
-        let wasTopic = showsTopic
-        pinch = preview
-        if wasTopic && !showsTopic { revealPinchPassage() }
+        reading.level == .topic
     }
 
     private func finishPinch(at destination: ReadingLevel?) {
@@ -356,7 +352,7 @@ struct NativeReader: View {
     private func unitRow(_ unit: NativeDocument.Unit, block: TextFoldNativeDocument.Block? = nil) -> some View {
         VStack(alignment: .leading, spacing: 9) {
             Group {
-                if let pinch, !reduceMotion, pinch.lower != pinch.upper {
+                if let pinch, !reduceMotion, pinch.lower != .topic, pinch.lower != pinch.upper {
                     movingPassage(unit, block: block, from: pinch.lower, to: pinch.upper, progress: pinch.fraction)
                 } else if let motion = levelMotion, !reduceMotion {
                     TimelineView(.animation) { clock in
@@ -364,7 +360,7 @@ struct NativeReader: View {
                                       progress: motion.progress(at: clock.date))
                     }
                 } else {
-                    unitText(unit, block: block, level: reduceMotion ? reading.level : pinch?.lower ?? reading.level)
+                    unitText(unit, block: block, level: reduceMotion ? reading.level : pinch?.passageLevel ?? reading.level)
                 }
             }
             .modifier(NativeTopicMatch(
@@ -1320,13 +1316,19 @@ struct NativeReadingPinch {
     init(from start: ReadingLevel, magnification: Double) {
         self.start = start
         let offset = magnification.isFinite && magnification > 0 ? log(magnification) * 2 : 0
-        depth = Self.clamp(Double(start.rawValue) + offset)
+        // Two fingers moving together can register a small change in separation.
+        // Ease out of that neutral band, then follow the original scale exactly.
+        let magnitude = abs(offset)
+        let gain = min(1, max(0, (magnitude - 0.06) / 0.14))
+        depth = Self.clamp(Double(start.rawValue) + offset * gain)
         nearest = ReadingLevel(rawValue: Int((depth - Double(start.rawValue)).rounded()) + start.rawValue) ?? start
     }
 
     var lower: ReadingLevel { ReadingLevel(rawValue: Int(depth.rounded(.down))) ?? start }
     var upper: ReadingLevel { ReadingLevel(rawValue: Int(depth.rounded(.up))) ?? start }
     var fraction: Double { depth - Double(lower.rawValue) }
+    // Topic has a separate scroll view. Keep it out of passage reflow until the fingers lift.
+    var passageLevel: ReadingLevel { lower == .topic ? .takeaway : lower }
 
     private static func clamp(_ depth: Double) -> Double {
         min(Double(ReadingLevel.full.rawValue), max(Double(ReadingLevel.topic.rawValue), depth))

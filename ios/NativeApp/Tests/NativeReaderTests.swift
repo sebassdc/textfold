@@ -453,6 +453,22 @@ final class NativeReaderTests: XCTestCase {
         XCTAssertEqual(pinch(0).fraction, 0)
     }
 
+    func testTwoFingerDriftAndDirectionReversalAtTopicBoundary() {
+        for start in ReadingLevel.allCases {
+            for scale in [0.98, 1.0, 1.02] {
+                let pinch = NativeReadingPinch(from: start, magnification: scale)
+                XCTAssertEqual(pinch.lower, start)
+                XCTAssertEqual(pinch.upper, start)
+            }
+        }
+        let inward = NativeReadingPinch(from: .takeaway, magnification: 0.70)
+        XCTAssertEqual(inward.passageLevel, .takeaway)
+        XCTAssertEqual(inward.nearest, .topic)
+        let reversed = NativeReadingPinch(from: .takeaway, magnification: 1.35)
+        XCTAssertEqual(reversed.nearest, .key)
+        XCTAssertEqual(NativeReadingPinch(from: .topic, magnification: 0.5).nearest, .topic)
+    }
+
     func testSmallPinchPreviewsWithoutChangingLevel() {
         let opening = NativeReadingPinch(from: .takeaway, magnification: 1.18)
         XCTAssertEqual(opening.lower, .takeaway)
