@@ -194,6 +194,7 @@ struct NativeReader: View {
                 NativeTopicView(
                     title: opened.entry.displayTitle,
                     topics: topics,
+                    textSize: passageTextSize,
                     map: topicMap,
                     collapsed: $collapsedTopicSections,
                     focalScroll: focalScroll,
@@ -1472,6 +1473,8 @@ struct NativeTopics {
 private struct NativeTopicView: View {
     let title: String
     let topics: NativeTopics
+    let textSize: CGFloat
+    var sectionFont: Font { .system(size: textSize * 0.9, weight: .semibold, design: .serif) }
     let map: Bool
     @Binding var collapsed: Set<NativeTopics.ID>
     let focalScroll: NativePinchScroll
@@ -1535,8 +1538,8 @@ private struct NativeTopicView: View {
             }
         } else {
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    Text(title).font(.largeTitle.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                VStack(alignment: .leading, spacing: 14) {
+                    Text(title).font(.system(size: textSize * 1.22, weight: .semibold, design: .serif)).accessibilityAddTraits(.isHeader)
                     NativeTopicCards(id: .root, overview: self)
                 }
                 .frame(maxWidth: 716, alignment: .leading)
@@ -1556,8 +1559,10 @@ private struct NativeTopicView: View {
         return HStack(spacing: 0) {
             Button { onOpen(id) } label: {
                 HStack(spacing: 8) {
-                    Circle().fill(color).frame(width: 8, height: 8).accessibilityHidden(true)
-                    Text(node.title).multilineTextAlignment(.leading)
+                    Circle().fill(color).frame(width: 6, height: 6).accessibilityHidden(true)
+                    Text(node.title)
+                        .font(.system(size: textSize, design: .serif))
+                        .multilineTextAlignment(.leading)
                 }
                 .padding(.horizontal, 10)
                 .frame(minHeight: 44)
@@ -1664,7 +1669,7 @@ private struct NativeTopicCards: View {
         if let node = overview.topics.nodes[id] {
             VStack(alignment: .leading, spacing: 12) {
                 if id != .root {
-                    Text(node.title).font(.headline).accessibilityAddTraits(.isHeader)
+                    Text(node.title).font(overview.sectionFont).accessibilityAddTraits(.isHeader)
                 }
                 let passages = node.children.filter { if case .passage = $0 { true } else { false } }
                 if !passages.isEmpty {
@@ -1680,7 +1685,7 @@ private struct NativeTopicCards: View {
                     NativeTopicCards(id: child, overview: overview)
                 }
             }
-            .padding(id == .root ? 0 : 12)
+            .padding(id == .root ? 0 : 10)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(id == .root ? Color.clear : Color(uiColor: .secondarySystemBackground),
                         in: RoundedRectangle(cornerRadius: 14))
@@ -1722,7 +1727,7 @@ private struct NativeTopicBranch: View {
     private func label(_ node: NativeTopics.Node) -> some View {
         switch id {
         case .root:
-            Text(overview.title).font(.headline).padding(12)
+            Text(overview.title).font(.system(size: overview.textSize, weight: .semibold, design: .serif)).padding(10)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 10))
                 .accessibilityAddTraits(.isHeader)
@@ -1733,6 +1738,7 @@ private struct NativeTopicBranch: View {
                 if closed { overview.collapsed.remove(id) } else { overview.collapsed.insert(id) }
             } label: {
                 Label(node.title, systemImage: closed ? "chevron.right" : "chevron.down")
+                    .font(overview.sectionFont)
                     .multilineTextAlignment(.leading)
                     .padding(.horizontal, 10)
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
