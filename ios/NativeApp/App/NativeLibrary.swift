@@ -28,6 +28,8 @@ struct NativeEntry: Codable, Identifiable, Hashable, Sendable {
     var bundleID: String?
     var revision: String?
     var isExample: Bool?
+    var syncDesktop: String?
+    var syncOriginalPath: String?
 
     var displayTitle: String { name ?? title }
 }
@@ -122,7 +124,7 @@ actor NativeLibrary {
     func open(_ id: UUID) throws -> OpenDocument {
         let folder = directory(id)
         let entry = try read(NativeEntry.self, from: folder.appendingPathComponent("entry.json"))
-        let bytes = try Data(contentsOf: folder.appendingPathComponent("document.json"))
+        let bytes = try Data(contentsOf: documentURL(for: entry))
         let document = try NativeDocument(bytes: bytes)
         let richBlocks = try TextFoldNativeDocument(data: bytes)
         let state: NativeReadingState
@@ -131,7 +133,7 @@ actor NativeLibrary {
         } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
             state = NativeReadingState()
         }
-        let original = entry.originalName.map { folder.appendingPathComponent("source", isDirectory: true).appendingPathComponent($0) }
+        let original = entry.syncOriginalPath.map { documentURL(for: entry).deletingLastPathComponent().appendingPathComponent($0) } ?? entry.originalName.map { folder.appendingPathComponent("source", isDirectory: true).appendingPathComponent($0) }
         return OpenDocument(entry: entry, document: document, richBlocks: richBlocks, directory: folder, original: original, state: state)
     }
 
@@ -151,7 +153,7 @@ actor NativeLibrary {
 
     func richExport(_ id: UUID) async throws -> Data {
         let open = try open(id)
-        let bytes = try Data(contentsOf: open.directory.appendingPathComponent("document.json"))
+        let bytes = try Data(contentsOf: documentURL(for: open.entry))
         guard var payload = try JSONSerialization.jsonObject(with: bytes) as? [String: Any] else {
             throw NativeError.invalidDocument
         }
@@ -172,11 +174,19 @@ actor NativeLibrary {
             "format": "textfold/mobile-edits", "version": 1, "bundle": bundleID,
             "document": open.entry.documentID, "revision": open.entry.revision ?? "", "changes": export
         ]
-        let json = String(decoding: try JSONSerialization.data(withJSONObject: payload), as: UTF8.self)
+        let json = String(decoding: try JSONSerialization.data(withJSONObject: payload, options: .sortedKeys), as: UTF8.self)
         return try TransferEditsFile(readerJSON: json, bundle: bundle, documentID: open.entry.documentID).data
     }
 
-    private var bundles: URL { root.appendingPathComponent(".bundles", isDirectory: true) }
+    private func documentURL(for entry: NativeEntry) -> URL {
+        if entry.syncDesktop != nil, let bundleID = entry.bundleID {
+            return bundles.appending(path: bundleID).appending(path: "documents")
+                .appending(path: entry.documentID).appending(path: "document.json")
+        }
+        return directory(entry.id).appending(path: "document.json")
+    }
+
+    var bundles: URL { root.appendingPathComponent(".bundles", isDirectory: true) }
 
     private func importBundle(_ url: URL) throws -> [NativeEntry] {
         let validated = try TransferBundle.open(at: url)
