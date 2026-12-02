@@ -8,12 +8,6 @@ enum ReadingLevel: Int, Codable, CaseIterable, Identifiable {
 
     var id: Int { rawValue }
     var label: String { String(describing: self).capitalized }
-
-    func zoomed(by magnification: Double) -> Self {
-        guard magnification.isFinite, magnification > 0 else { return self }
-        let steps = (log(magnification) * 4).rounded()
-        return ReadingLevel(rawValue: Int(min(4, max(0, Double(rawValue) + steps)))) ?? self
-    }
 }
 
 struct NativeDocument: Decodable, Sendable {

@@ -163,6 +163,7 @@ final class NativeReaderTests: XCTestCase {
         XCTAssertEqual(topics.nodes[.section("method")]?.title, "1 Method")
         XCTAssertEqual(topics.nodes[.section("method")]?.children, [.passage(second), .section("results")])
         XCTAssertEqual(topics.nodes[.section("results")]?.children, [.passage(third)])
+        XCTAssertEqual(topics.ancestors(of: .passage(third)), [.root, .section("method"), .section("results")])
         XCTAssertEqual(topics.nodes[.passage(second)]?.role, "method")
         XCTAssertEqual(topics.links[second]?.map(\.target), [third, "eq:flow"])
         XCTAssertEqual(topics.links[second]?.map(\.relation), ["supports", "ref"])
@@ -421,17 +422,9 @@ final class NativeReaderTests: XCTestCase {
         XCTAssertEqual(NativeReader.annotationDescription(ask), "Saved question. What changed?")
     }
 
-    func testPinchStepsClampToReadingLevels() {
-        XCTAssertEqual(ReadingLevel.key.zoomed(by: 0.7), .takeaway)
-        XCTAssertEqual(ReadingLevel.key.zoomed(by: 1.4), .brief)
-        XCTAssertEqual(ReadingLevel.full.zoomed(by: 8), .full)
-        XCTAssertEqual(ReadingLevel.topic.zoomed(by: 0.001), .topic)
-        XCTAssertEqual(ReadingLevel.brief.zoomed(by: .infinity), .brief)
-    }
-
     func testPinchBlendsAdjacentLevelsAndCanReverseFromTheSameStart() {
         func pinch(_ steps: Double) -> NativeReadingPinch {
-            NativeReadingPinch(from: .key, magnification: exp(steps / 4))
+            NativeReadingPinch(from: .key, magnification: exp(steps / 2))
         }
 
         let opening = pinch(1.25)
@@ -448,6 +441,136 @@ final class NativeReaderTests: XCTestCase {
         XCTAssertEqual(pinch(-0.25).nearest, .key)
         XCTAssertEqual(pinch(1.75).nearest, .full)
         XCTAssertEqual(pinch(0).fraction, 0)
+    }
+
+    func testSmallPinchPreviewsWithoutChangingLevel() {
+        let opening = NativeReadingPinch(from: .takeaway, magnification: 1.18)
+        XCTAssertEqual(opening.lower, .takeaway)
+        XCTAssertEqual(opening.upper, .key)
+        XCTAssertGreaterThan(opening.fraction, 0)
+        XCTAssertEqual(opening.nearest, .takeaway)
+        XCTAssertEqual(NativeReadingPinch(from: .takeaway, magnification: 1.35).nearest, .key)
+    }
+
+    func testPinchFollowsTheSecondPassageThroughPrecedingReflow() throws {
+        let frames = [
+            "first": CGRect(x: 22, y: 60, width: 350, height: 80),
+            "second": CGRect(x: 22, y: 160, width: 350, height: 40)
+        ]
+        let anchor = try XCTUnwrap(NativePinchAnchor(at: CGPoint(x: 190, y: 170), frames: frames, fallback: "first"))
+        XCTAssertEqual(anchor.id, "second")
+        XCTAssertEqual(anchor.correction(for: try XCTUnwrap(frames["second"])), 0)
+        XCTAssertEqual(anchor.correction(for: CGRect(x: 22, y: 225, width: 350, height: 80)), 75)
+        XCTAssertEqual(anchor.correction(for: CGRect(x: 22, y: 125, width: 350, height: 20)), -40)
+    }
+
+    func testTopicCardsOnTheSameRowUseTheHorizontalFocalPoint() throws {
+        let frames = [
+            "first": CGRect(x: 22, y: 80, width: 150, height: 44),
+            "second": CGRect(x: 180, y: 80, width: 150, height: 44)
+        ]
+        let anchor = try XCTUnwrap(NativePinchAnchor(at: CGPoint(x: 240, y: 102), frames: frames, fallback: "first"))
+        XCTAssertEqual(anchor.id, "second")
+        XCTAssertEqual(anchor.correction(for: CGRect(x: 22, y: 200, width: 350, height: 84)), 140)
+    }
+
+    @MainActor
+    func testRenderedSecondPassageStaysUnderFocalPointDuringReflowAndReversal() async throws {
+        let coordinator = NativePinchScroll()
+        let fixture = PinchLayoutFixture()
+        let initial = expectation(description: "Initial passage layout")
+        let expanded = expectation(description: "Expanded passage layout aligned")
+        let reversed = expectation(description: "Reversed passage layout aligned")
+        var frames: [String: CGRect] = [:]
+        var expectedY: CGFloat?
+        var expectedFraction: CGFloat = 0
+        var stage = 0
+        let view = PinchLayoutView(fixture: fixture, coordinator: coordinator) { updated in
+            frames = updated
+            guard let first = updated["first"], let second = updated["second"] else { return }
+            if stage == 0 {
+                stage = 1
+                initial.fulfill()
+            } else if let expectedY, abs(second.minY + expectedFraction * second.height - expectedY) < 1 {
+                if stage == 1, first.height == 180, second.height == 70 {
+                    stage = 2
+                    expanded.fulfill()
+                } else if stage == 2, first.height == 80, second.height == 40 {
+                    stage = 3
+                    reversed.fulfill()
+                }
+            }
+        }
+
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let previousWindow = scene.keyWindow
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: view)
+        window.makeKeyAndVisible()
+        defer {
+            window.isHidden = true
+            previousWindow?.makeKey()
+        }
+
+        await fulfillment(of: [initial], timeout: 2)
+        let scroll = try XCTUnwrap(coordinator.passage)
+        let second = try XCTUnwrap(frames["second"])
+        expectedFraction = 0.25
+        let focalY = second.minY + second.height * expectedFraction
+        expectedY = focalY
+        coordinator.begin(at: CGPoint(x: second.midX, y: focalY), fallback: "first", topic: false)
+        XCTAssertEqual(coordinator.anchor?.id, "second")
+        let initialOffset = scroll.contentOffset.y
+
+        fixture.progress = 1
+        await fulfillment(of: [expanded], timeout: 2)
+        let expandedSecond = try XCTUnwrap(frames["second"])
+        let expandedOffset = scroll.contentOffset.y
+        XCTAssertEqual(expandedOffset - initialOffset, 107.5, accuracy: 1)
+        print("Pinch geometry: second passage \(second) → \(expandedSecond), offset \(initialOffset) → \(expandedOffset), focal y \(focalY)")
+
+        fixture.progress = 0
+        await fulfillment(of: [reversed], timeout: 2)
+        XCTAssertEqual(scroll.contentOffset.y, initialOffset, accuracy: 1)
+    }
+
+    @MainActor
+    private final class PinchLayoutFixture: ObservableObject {
+        @Published var progress: Double = 0
+    }
+
+    private struct PinchLayoutView: View {
+        @ObservedObject var fixture: PinchLayoutFixture
+        let coordinator: NativePinchScroll
+        let observe: ([String: CGRect]) -> Void
+        @State private var position = ScrollPosition(idType: String.self)
+
+        var body: some View {
+            ScrollView {
+                LazyVStack(spacing: 20) {
+                    row("first", collapsed: 80, expanded: 180).id("first")
+                    row("second", collapsed: 40, expanded: 70).id("second")
+                    Color.clear.frame(height: 1000)
+                }
+                .scrollTargetLayout()
+                .padding(20)
+                .background(NativePinchScrollProbe(attach: { coordinator.passage = $0 }))
+            }
+            .scrollPosition($position, anchor: .top)
+            .onPreferenceChange(NativePinchFrames.self) {
+                coordinator.update($0, topic: false)
+                observe($0)
+            }
+            .coordinateSpace(name: NativePinchFrames.space)
+        }
+
+        private func row(_ id: String, collapsed: CGFloat, expanded: CGFloat) -> some View {
+            ReadingLevelBlend(progress: fixture.progress) {
+                Color.blue.frame(height: collapsed)
+                Color.green.frame(height: expanded)
+            }
+            .nativePinchFrame(id)
+        }
     }
 
     func testPinchPreviewClampsAndIgnoresInvalidMagnification() {

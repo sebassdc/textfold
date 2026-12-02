@@ -74,7 +74,9 @@ struct NativeReader: View {
     @State private var exported: NativeExportFile?
     @AppStorage("native.topicMap") private var topicMap = false
     @State private var collapsedTopicSections: Set<NativeTopics.ID> = []
-    @GestureState private var pinch: NativeReadingPinch?
+    @GestureState private var magnifying = false
+    @State private var pinch: NativeReadingPinch?
+    @State private var focalScroll = NativePinchScroll()
     @State private var retainPinchAnchor = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -164,32 +166,80 @@ struct NativeReader: View {
         .task(id: incomingLink?.id) { await followLink() }
     }
 
+    private var topics: NativeTopics {
+        NativeTopics(document: document, anchors: opened.richBlocks.blocks.compactMap(\.anchor)) { unit in
+            generatedText(unit, at: .topic) ?? document.text(document.tokens(unit, at: .topic, language: language))
+        }
+    }
+
     private var reader: some View {
         Group {
-            if reading.level == .topic && pinch == nil {
+            if showsTopic {
                 NativeTopicView(
                     title: opened.entry.displayTitle,
-                    topics: NativeTopics(document: document, anchors: opened.richBlocks.blocks.compactMap(\.anchor)) { unit in
-                        generatedText(unit, at: .topic) ?? document.text(document.tokens(unit, at: .topic, language: language))
-                    },
+                    topics: topics,
                     map: topicMap,
                     collapsed: $collapsedTopicSections,
+                    focalScroll: focalScroll,
                     onOpen: jump
                 )
             } else {
                 passageReader
             }
         }
+        .coordinateSpace(name: NativePinchFrames.space)
         .simultaneousGesture(MagnifyGesture()
-            .onChanged { _ in retainPinchAnchor = true }
-            .updating($pinch) { value, preview, _ in
-                preview = NativeReadingPinch(from: reading.level, magnification: value.magnification)
+            .updating($magnifying) { _, active, _ in active = true }
+            .onChanged { value in
+                if pinch == nil {
+                    retainPinchAnchor = true
+                    focalScroll.begin(at: value.startLocation, fallback: reading.unitID, topic: showsTopic)
+                }
+                updatePinch(NativeReadingPinch(from: reading.level, magnification: value.magnification))
             }
             .onEnded { value in
                 let destination = NativeReadingPinch(from: reading.level, magnification: value.magnification)
-                setLevel(destination.nearest)
+                finishPinch(at: destination.nearest)
             })
+        .onChange(of: magnifying) { _, active in
+            if !active, pinch != nil { finishPinch(at: nil) }
+        }
         .background(Color(uiColor: .systemBackground))
+    }
+
+    private var showsTopic: Bool {
+        reading.level == .topic && (reduceMotion || (pinch?.upper ?? .topic) == .topic)
+    }
+
+    private func updatePinch(_ preview: NativeReadingPinch) {
+        let wasTopic = showsTopic
+        pinch = preview
+        if wasTopic && !showsTopic { revealPinchPassage() }
+    }
+
+    private func finishPinch(at destination: ReadingLevel?) {
+        guard pinch != nil else { return }
+        let wasTopic = showsTopic
+        if let destination, destination != reading.level {
+            reading.level = destination
+            if let id = focalScroll.anchor?.id, document.units[id] != nil {
+                if destination == .topic, topicMap, !collapsedTopicSections.isEmpty {
+                    collapsedTopicSections.subtract(topics.ancestors(of: .passage(id)))
+                }
+                if reading.unitID != id {
+                    reading.unitID = id
+                    reading.sentence = nil
+                    activeNoteID = nil
+                }
+            }
+        }
+        pinch = nil
+        focalScroll.isPinching = false
+        if wasTopic && !showsTopic { revealPinchPassage() }
+    }
+
+    private func revealPinchPassage() {
+        if let id = focalScroll.anchor?.id { position.scrollTo(id: id, anchor: .center) }
     }
 
     private var passageReader: some View {
@@ -223,7 +273,9 @@ struct NativeReader: View {
             .padding(.vertical, 28)
             .frame(maxWidth: 760)
             .frame(maxWidth: .infinity)
+            .background(NativePinchScrollProbe(attach: { focalScroll.passage = $0 }))
         }
+        .onPreferenceChange(NativePinchFrames.self) { focalScroll.update($0, topic: false) }
         .scrollPosition($position, anchor: .top)
         .onChange(of: position.viewID(type: String.self)) { _, id in
             if !retainPinchAnchor, pinch == nil, position.isPositionedByUser, let id, document.units[id] != nil, id != reading.unitID {
@@ -238,7 +290,10 @@ struct NativeReader: View {
             }
         }
         .onScrollPhaseChange { _, phase in
-            if phase == .tracking, pinch == nil { retainPinchAnchor = false }
+            if phase == .interacting, pinch == nil {
+                retainPinchAnchor = false
+                focalScroll.anchor = nil
+            }
         }
     }
 
@@ -269,20 +324,23 @@ struct NativeReader: View {
 
     private func unitRow(_ unit: NativeDocument.Unit, block: TextFoldNativeDocument.Block? = nil) -> some View {
         VStack(alignment: .leading, spacing: 9) {
-            if let pinch, !reduceMotion, pinch.lower != pinch.upper {
-                ReadingLevelBlend(progress: pinch.fraction) {
-                    unitText(unit, block: block, level: pinch.lower)
-                        .opacity(1 - pinch.fraction)
-                        .accessibilityHidden(pinch.nearest != pinch.lower)
-                    unitText(unit, block: block, level: pinch.upper)
-                        .opacity(pinch.fraction)
-                        .accessibilityHidden(pinch.nearest != pinch.upper)
+            Group {
+                if let pinch, !reduceMotion, pinch.lower != pinch.upper {
+                    ReadingLevelBlend(progress: pinch.fraction) {
+                        unitText(unit, block: block, level: pinch.lower)
+                            .opacity(1 - pinch.fraction)
+                            .accessibilityHidden(pinch.nearest != pinch.lower)
+                        unitText(unit, block: block, level: pinch.upper)
+                            .opacity(pinch.fraction)
+                            .accessibilityHidden(pinch.nearest != pinch.upper)
+                    }
+                    .clipped()
+                    .allowsHitTesting(false)
+                } else {
+                    unitText(unit, block: block, level: reduceMotion ? reading.level : pinch?.lower ?? reading.level)
                 }
-                .clipped()
-                .allowsHitTesting(false)
-            } else {
-                unitText(unit, block: block, level: reduceMotion ? reading.level : pinch?.lower ?? reading.level)
             }
+            .nativePinchFrame(unit.id)
             if reading.unitID == unit.id {
                 ViewThatFits {
                     HStack(spacing: 14) { unitActions }
@@ -304,12 +362,14 @@ struct NativeReader: View {
         .contentShape(Rectangle())
         .onTapGesture {
             if reading.unitID != unit.id {
+                focalScroll.anchor = nil
                 reading.unitID = unit.id
                 reading.sentence = nil
                 activeNoteID = nil
             }
         }
         .accessibilityAction(named: "Select passage") {
+            focalScroll.anchor = nil
             reading.unitID = unit.id
             reading.sentence = nil
             activeNoteID = nil
@@ -653,11 +713,13 @@ struct NativeReader: View {
 
     private func setLevel(_ level: ReadingLevel) {
         guard reading.level != level else { return }
+        focalScroll.anchor = nil
         reading.level = level
         if let id = reading.unitID { position.scrollTo(id: id, anchor: .top) }
     }
 
     private func jump(_ anchor: String) {
+        focalScroll.anchor = nil
         if reading.level == .topic { reading.level = .key }
         retainPinchAnchor = true
         if document.units[anchor] != nil {
@@ -718,6 +780,7 @@ struct NativeReader: View {
                 reading.sentence = target.sentence
             }
             if reading.level == .topic { reading.level = .key }
+            focalScroll.anchor = nil
             retainPinchAnchor = true
             activeNoteID = note.id
             if pane == .notes || pane == .evidence { pane = nil }
@@ -964,6 +1027,121 @@ struct NativeReader: View {
     }
 }
 
+struct NativePinchAnchor {
+    let id: String
+    let y: CGFloat
+    let fraction: CGFloat
+
+    init?(at point: CGPoint, frames: [String: CGRect], fallback: String?) {
+        func distance(to frame: CGRect) -> CGFloat {
+            let dx = max(frame.minX - point.x, 0, point.x - frame.maxX)
+            let dy = max(frame.minY - point.y, 0, point.y - frame.maxY)
+            return dx * dx + dy * dy
+        }
+
+        let nearest = frames.filter { $0.value.height > 0 }.min { lhs, rhs in
+            let left = distance(to: lhs.value)
+            let right = distance(to: rhs.value)
+            return left == right ? lhs.key < rhs.key : left < right
+        }
+        guard let id = nearest?.key ?? fallback else { return nil }
+        self.id = id
+        y = point.y
+        if let frame = nearest?.value {
+            fraction = min(1, max(0, (point.y - frame.minY) / frame.height))
+        } else {
+            fraction = 0.5
+        }
+    }
+
+    func correction(for frame: CGRect) -> CGFloat {
+        frame.minY + frame.height * fraction - y
+    }
+}
+
+struct NativePinchFrames: PreferenceKey {
+    static let space = "native-reader-pinch"
+    static let defaultValue: [String: CGRect] = [:]
+
+    static func reduce(value: inout [String: CGRect], nextValue: () -> [String: CGRect]) {
+        value.merge(nextValue(), uniquingKeysWith: { _, newer in newer })
+    }
+}
+
+extension View {
+    func nativePinchFrame(_ id: String) -> some View {
+        background {
+            GeometryReader { geometry in
+                Color.clear.preference(key: NativePinchFrames.self,
+                                       value: [id: geometry.frame(in: .named(NativePinchFrames.space))])
+            }
+            .allowsHitTesting(false)
+        }
+    }
+}
+
+@MainActor
+final class NativePinchScroll {
+    weak var passage: UIScrollView?
+    weak var topic: UIScrollView?
+    private var passageFrames: [String: CGRect] = [:]
+    private var topicFrames: [String: CGRect] = [:]
+    var anchor: NativePinchAnchor?
+    var isPinching = false
+
+    func begin(at point: CGPoint, fallback: String?, topic: Bool) {
+        isPinching = true
+        anchor = NativePinchAnchor(at: point, frames: topic ? topicFrames : passageFrames, fallback: fallback)
+    }
+
+    func topicDidScroll() {
+        if !isPinching { anchor = nil }
+    }
+
+    func update(_ frames: [String: CGRect], topic isTopic: Bool) {
+        if isTopic { topicFrames = frames } else { passageFrames = frames }
+        guard let anchor, let frame = frames[anchor.id],
+              let scroll = isTopic ? topic : passage, scroll.window != nil else { return }
+        // Adjust the viewport by the measured displacement without issuing another row-alignment request.
+        let minY = -scroll.adjustedContentInset.top
+        let maxY = max(minY, scroll.contentSize.height - scroll.bounds.height + scroll.adjustedContentInset.bottom)
+        let y = min(maxY, max(minY, scroll.contentOffset.y + anchor.correction(for: frame)))
+        if abs(y - scroll.contentOffset.y) >= 0.5 {
+            scroll.setContentOffset(CGPoint(x: scroll.contentOffset.x, y: y), animated: false)
+        }
+    }
+}
+
+struct NativePinchScrollProbe: UIViewRepresentable {
+    let attach: (UIScrollView) -> Void
+
+    func makeUIView(context: Context) -> Probe {
+        let view = Probe()
+        view.attach = attach
+        view.isUserInteractionEnabled = false
+        return view
+    }
+
+    func updateUIView(_ view: Probe, context: Context) {}
+
+    final class Probe: UIView {
+        var attach: ((UIScrollView) -> Void)?
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard window != nil else { return }
+            var ancestor = superview
+            while let view = ancestor {
+                if let scroll = view as? UIScrollView {
+                    attach?(scroll)
+                    return
+                }
+                ancestor = view.superview
+            }
+        }
+    }
+}
+
 struct NativeReadingPinch {
     private let start: ReadingLevel
     let nearest: ReadingLevel
@@ -971,9 +1149,9 @@ struct NativeReadingPinch {
 
     init(from start: ReadingLevel, magnification: Double) {
         self.start = start
-        nearest = start.zoomed(by: magnification)
-        let offset = magnification.isFinite && magnification > 0 ? log(magnification) * 4 : 0
+        let offset = magnification.isFinite && magnification > 0 ? log(magnification) * 2 : 0
         depth = Self.clamp(Double(start.rawValue) + offset)
+        nearest = ReadingLevel(rawValue: Int((depth - Double(start.rawValue)).rounded()) + start.rawValue) ?? start
     }
 
     var lower: ReadingLevel { ReadingLevel(rawValue: Int(depth.rounded(.down))) ?? start }
@@ -985,7 +1163,7 @@ struct NativeReadingPinch {
     }
 }
 
-private struct ReadingLevelBlend: Layout {
+struct ReadingLevelBlend: Layout {
     let progress: Double
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
@@ -1044,6 +1222,17 @@ struct NativeTopics {
 
     private(set) var nodes: [ID: Node] = [.root: Node(title: "")]
     private(set) var links: [String: [Link]] = [:]
+
+    func ancestors(of target: ID) -> [ID] {
+        func path(from id: ID) -> [ID]? {
+            if id == target { return [] }
+            for child in nodes[id]?.children ?? [] {
+                if let remainder = path(from: child) { return [id] + remainder }
+            }
+            return nil
+        }
+        return path(from: .root) ?? []
+    }
 
     init(document: NativeDocument, anchors: [String], topic: (NativeDocument.Unit) -> String) {
         var stack: [(level: Int, id: ID)] = [(0, .root)]
@@ -1116,9 +1305,22 @@ private struct NativeTopicView: View {
     let topics: NativeTopics
     let map: Bool
     @Binding var collapsed: Set<NativeTopics.ID>
+    let focalScroll: NativePinchScroll
     let onOpen: (String) -> Void
 
     var body: some View {
+        ScrollViewReader { reader in
+            topicScroll
+                .onAppear {
+                    if let id = focalScroll.anchor?.id, topics.nodes[.passage(id)] != nil {
+                        reader.scrollTo(id, anchor: .center)
+                    }
+                }
+        }
+        .onPreferenceChange(NativePinchFrames.self) { focalScroll.update($0, topic: true) }
+    }
+
+    @ViewBuilder private var topicScroll: some View {
         if map {
             ScrollView([.horizontal, .vertical]) {
                 NativeTopicBranch(id: .root, overview: self)
@@ -1143,8 +1345,12 @@ private struct NativeTopicView: View {
                         .accessibilityHidden(true)
                     }
                     .padding(22)
+                    .background(NativePinchScrollProbe(attach: { focalScroll.topic = $0 }))
             }
             .defaultScrollAnchor(.topLeading)
+            .onScrollPhaseChange { _, phase in
+                if phase == .interacting { focalScroll.topicDidScroll() }
+            }
         } else {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
@@ -1154,6 +1360,10 @@ private struct NativeTopicView: View {
                 .frame(maxWidth: 716, alignment: .leading)
                 .padding(22)
                 .frame(maxWidth: .infinity)
+                .background(NativePinchScrollProbe(attach: { focalScroll.topic = $0 }))
+            }
+            .onScrollPhaseChange { _, phase in
+                if phase == .interacting { focalScroll.topicDidScroll() }
             }
         }
     }
@@ -1189,6 +1399,8 @@ private struct NativeTopicView: View {
                 .accessibilityLabel("Links for \(node.title)")
             }
         }
+        .nativePinchFrame(id)
+        .id(id)
         .foregroundStyle(.primary)
         .background(color.opacity(0.13), in: RoundedRectangle(cornerRadius: 10))
         .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(color.opacity(0.4)).allowsHitTesting(false) }
@@ -1322,6 +1534,7 @@ private struct NativeTopicBranch: View {
         case .section:
             let closed = overview.collapsed.contains(id)
             Button {
+                overview.focalScroll.anchor = nil
                 if closed { overview.collapsed.remove(id) } else { overview.collapsed.insert(id) }
             } label: {
                 Label(node.title, systemImage: closed ? "chevron.right" : "chevron.down")
